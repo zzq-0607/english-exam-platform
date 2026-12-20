@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>讲评 - 英语试卷讲评系统</title>
+<link rel="icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/style.css?v=52">
+<style>
+  .logout-link { margin-left:auto; color:var(--text-muted) !important; font-weight:500 !important; }
+  .logout-link:hover { color:var(--danger) !important; }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="container">
+  <div class="logo">英语试卷讲评系统</div>
+  <div class="nav-links">
+    <a href="/">首页</a>
+    <a href="/upload.html">上传与解析</a>
+    <a href="/review.html" class="active">讲评</a>
+    <a href="/settings.html">设置</a>
+    <a href="#" onclick="logoutAndReturn(event)" class="logout-link">退出</a>
+  </div>
+</div></nav>
+
+<div class="container" id="reviewContainer">
+  <div class="card" id="examPickerCard">
+    <div class="card-title">选择试卷</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <select id="examSelect" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid var(--border);border-radius:8px">
+        <option value="">-- 请选择试卷 --</option>
+      </select>
+      <button class="btn btn-primary" id="loadBtn">加载讲评</button>
+    </div>
+  </div>
+
+  <div id="reviewArea" style="display:none">
+    <div class="review-header">
+      <div>
+        <h2 id="examTitle" style="font-size:20px"></h2>
+        <div style="color:var(--muted);font-size:14px" id="examMeta"></div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px">💡 点击文中任意单词查看翻译、短语搭配并朗读</div>
+        <a class="btn btn-ghost btn-sm" id="editLink" href="#">返回校正</a>
+      </div>
+    </div>
+
+    <!-- 课堂控制工具条 -->
+    <div class="review-toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 14px;background:#fff;border:1px solid var(--border);border-radius:10px;margin-bottom:10px">
+      <button class="tool-btn" id="revealBtn" title="控制答案显示，讲课时可先隐藏再公布">👁 显示答案</button>
+      <button class="tool-btn" id="blurBtn" title="一键模糊原文，防止学生提前阅读">📖 糊住原文</button>
+      <span style="flex:1"></span>
+      <span class="fs-label">字号</span>
+      <button class="tool-btn" id="fsMinus" title="缩小字号">A−</button>
+      <button class="tool-btn" id="fsPlus" title="放大字号">A+</button>
+      <button class="tool-btn" id="fullBtn" title="全屏投屏">⛶ 全屏</button>
+      <button class="tool-btn" id="drawBtn" title="在原文上圈画标注">✏️ 圈画</button>
+      <button class="tool-btn" id="speakSentBtn" title="点击原文句子朗读整句">🔊 句子朗读</button>
+      <button class="tool-btn" id="overviewBtn" title="一页查看全部题目与答案">📑 全卷速查</button>
+      <button class="tool-btn" id="reportBtn" title="按题型板块查看错题分布">📊 学情概览</button>
+      <button class="tool-btn" id="printCardBtn" title="打印或另存答题卡">🖨 答题卡</button>
+      <button class="tool-btn" id="section-filter-level" title="按难度分层筛选题目">🗂 分层</button>
+      <button class="tool-btn" id="longBtn" title="查看全卷长难句精讲">🧩 长难句</button>
+      <button class="tool-btn" id="vocabBtn" title="查看收藏的生词">📕 生词本</button>
+      <button class="tool-btn" id="basketBtn" title="查看巩固单、移除题目或导出">📋 巩固单</button>
+      <button class="tool-btn" id="exitBtn" title="退出讲评返回首页" style="background:#fef2f2;color:var(--red);border-color:#fecaca">🚪 退出讲评</button>
+    </div>
+
+    <!-- 板块导航：按题型分区，避免几十道题平铺成一堵墙 -->
+    <div id="sectionBar" class="section-bar"></div>
+
+    <!-- 圈画工具条 -->
+    <div id="drawToolbar" style="display:none;gap:8px;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:10px;margin-bottom:14px;flex-wrap:wrap">
+      <span style="font-size:13px;color:var(--muted)">画笔：</span>
+      <button class="draw-color" data-c="#dc2626" style="background:#dc2626"></button>
+      <button class="draw-color" data-c="#2563eb" style="background:#2563eb"></button>
+      <button class="draw-color" data-c="#16a34a" style="background:#16a34a"></button>
+      <button class="draw-color" data-c="#d97706" style="background:#d97706"></button>
+      <button class="draw-color" data-c="#7c3aed" style="background:#7c3aed"></button>
+      <button class="tool-btn" id="eraserBtn">🧽 橡皮</button>
+      <button class="tool-btn" id="clearDrawBtn">🗑 清空</button>
+      <button class="tool-btn" id="saveDrawBtn">💾 存为图片</button>
+      <button class="tool-btn" id="closeDrawBtn">完成</button>
+    </div>
+    <style>
+      /* 小学卷：配图放大突出；初中卷沿用默认尺寸 */
+      body.stage-primary .q-img { max-width: 360px !important; }
+      .draw-color{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;cursor:pointer}
+      .draw-color.active{box-shadow:0 0 0 3px #2563eb}
+      .answer-card-table{width:100%;border-collapse:collapse;font-size:13px}
+      .answer-card-table th,.answer-card-table td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top}
+      .answer-card-table th{background:#f1f5f9}
+      .print-tip{font-size:12px;color:var(--muted);margin:8px 0 12px}
+      @media print{
+        .nav,.review-toolbar,.review-header,#drawToolbar,#stage,.slide-nav,#dots,
+        #overviewPanel,#vocabPanel,#reportPanel,#longPanel,#basketPanel,#floatControls{display:none!important}
+        #printCardPanel{display:block!important;box-shadow:none;border:none}
+        .container{max-width:none;padding:0}
+        body{background:#fff}
+      }
+    </style>
+
+    <!-- 全卷速查面板 -->
+    <div class="card" id="overviewPanel" style="display:none"></div>
+
+    <!-- 生词本面板 -->
+    <div class="card" id="vocabPanel" style="display:none"></div>
+
+    <!-- 学情概览（默认隐藏，不含正确率） -->
+    <div class="card report-panel" id="reportPanel" style="display:none"></div>
+
+    <!-- 答题卡打印视图 -->
+    <div class="card" id="printCardPanel" style="display:none"></div>
+
+    <!-- 长难句精讲汇总 -->
+    <div class="card" id="longPanel" style="display:none"></div>
+
+    <!-- 巩固单暂存区 -->
+    <div class="card" id="basketPanel" style="display:none"></div>
+
+    <!-- 双栏课件舞台 -->
+    <div class="review-stage fs-md reveal-hidden" id="stage">
+      <div class="panel sticky-panel">
+        <div class="panel-head">
+          <strong id="passageTitle">📄 原文语篇</strong>
+          <span id="passageHint">点单词查译并朗读</span>
+          <span id="audioBar" style="display:none;gap:6px;align-items:center;margin-left:auto">
+            <button class="btn btn-sm btn-primary" id="playAudioBtn">▶ 播放听力</button>
+            <button class="btn btn-sm" id="stopAudioBtn" style="display:none">⏹ 停止</button>
+            <select class="btn btn-sm" id="audioRate" title="播放速度">
+              <option value="0.8">0.8× 慢</option>
+              <option value="0.92">0.92× 舒缓</option>
+              <option value="1" selected>1.0× 正常</option>
+              <option value="1.12">1.12× 快</option>
+            </select>
+            <span class="audio-progress" id="audioProgress"></span>
+          </span>
+        </div>
+        <div style="position:relative" id="passageWrap">
+          <div class="passage-text" id="passageBox"></div>
+          <canvas id="drawCanvas" style="position:absolute;top:0;left:0;display:none;cursor:crosshair;pointer-events:none"></canvas>
+        </div>
+      </div>
+      <div class="resizer" id="resizer" title="拖拽调节左右栏宽度"><span class="resizer-bar"></span></div>
+      <div class="panel slide-panel">
+        <div id="slide"></div>
+      </div>
+    </div>
+
+    <div class="slide-nav" style="display:none">
+      <button class="btn btn-ghost" id="prevBtn">← 上一题</button>
+      <span id="pageInfo" style="color:var(--muted)"></span>
+      <button class="btn btn-primary" id="nextBtn">下一题 →</button>
+    </div>
+    <div id="dots"></div>
+  </div>
+
+  <div class="card" id="emptyState">
+    <div class="empty">请选择一份试卷开始讲评</div>
+  </div>
+</div>
+
+<!-- 全屏时的悬浮退出/返回按钮 -->
+<div id="floatControls" style="display:none;position:fixed;top:16px;right:16px;z-index:9999;gap:8px">
+  <button class="tool-btn" id="floatExitFull" style="background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.2)">⤢ 退出全屏</button>
+  <button class="tool-btn" id="floatExit" style="background:var(--red);color:#fff;box-shadow:0 2px 12px rgba(0,0,0,.2)">🚪 退出讲评</button>
+</div>
+
+<script src="/static/js/common.js?v=35"></script>
+<script src="/static/js/wordclick.js?v=31"></script>
+<script src="/static/js/listening.js?v=34"></script>
+<script>
+let reviewData = null, cur = 0;
+let answerRevealed = false, blurred = false, speakSentMode = false;
+const FS = ["fs-sm", "fs-md", "fs-lg", "fs-xl"];
+// 拆开被误存成字典字符串的答案/范文，如 {'参考答案': "Dear Peter,..."}
+function unwrapDictStr(s) {
+  const raw = String(s ?? "").trim();
+  if (raw.length < 3 || raw[0] !== "{") return raw;
+  const m = /['"][^'"]+['"]\s*:\s*["']([\s\S]*?)["']\s*}\s*$/.exec(raw);
+  if (m) return m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/\\'/g, "'");
+  return raw;
+}
+
+// 从 Python/字典字符串里按键取值（不做全量 JSON 解析，避免单引号/内嵌引号破坏结构）
+function dictFieldVal(s, key) {
+  const re = new RegExp("['\"]" + key + "['\"]\\s*:\\s*");
+  const m = re.exec(s);
+  if (!m) return null;
+  let rest = s.slice(m.index + m[0].length).trim();
+  if (rest[0] === "[") {
+    const end = rest.indexOf("]");
+    const arr = end >= 0 ? rest.slice(1, end) : rest.slice(1);
+    return arr.replace(/['"]/g, "").replace(/,\s*/g, "、").trim();
+  }
+  const str = /^['"]([\s\S]*?)['"]\s*(?:,\s*['"]\w+['"]\s*:|})/.exec(rest);
+  if (str) return str[1].replace(/\\n/g, " ").replace(/\\"/g, '"').replace(/\\'/g, "'").trim();
+  return rest.replace(/['"]/g, "").replace(/[}\]]/g, "").trim();
+}
+
+// 把存成字典串/数组串的结构化字段拍平成可读文本（变式题、长难句、词汇等）
+function readableStruct(v) {
+  if (v == null) return v;
+  if (Array.isArray(v)) return v.map(x => String(x).trim()).filter(Boolean).join("、");
+  let s = String(v).trim();
+  if (s.length < 2) return v;
+  if (s[0] === "[") {
+    const end = s.lastIndexOf("]");
+    const arr = end >= 0 ? s.slice(1, end) : s.slice(1);
+    return arr.replace(/['"]/g, "").replace(/,\s*/g, "、").trim();
+  }
+  if (s[0] === "{") {
+    const question = dictFieldVal(s, "question") ?? dictFieldVal(s, "stem");
+    const options = dictFieldVal(s, "options");
+    const structure = dictFieldVal(s, "structure");
+    const translation = dictFieldVal(s, "translation") ?? dictFieldVal(s, "trans");
+    const words = dictFieldVal(s, "words") ?? dictFieldVal(s, "vocabulary");
+    const parts = [];
+    if (question) parts.push(question);
+    if (options) parts.push(options);
+    if (structure) parts.push(translation ? `${structure}（${translation}）` : structure);
+    else if (translation) parts.push(translation);
+    if (words) parts.push(words);
+    return parts.filter(Boolean).join(" ").trim() || s;
+  }
+  return v;
+}
+let fsIdx = 1;
+let levelFilter = 0; // 0=全部, 1=基础, 2=提高, 3=拔尖
+let filteredIndices = null; // 分层筛选后的题目索引列表
+const params = new URLSearchParams(location.search);
+const stage = () => document.getElementById("stage");
+
+async function loadExamList() {
+  // 离线导出版：跳过联网加载列表，直接渲染内嵌数据
+  if (window.OFFLINE_REVIEW) {
+    document.getElementById("examSelect").closest(".card").style.display = "none";
+    loadReview();
+    return;
+  }
+  const d = await api("/api/exams");
+  const sel = document.getElementById("examSelect");
+  const target = params.get("examId");
+  sel.innerHTML = '<option value="">-- 请选择试卷 --</option>' +
+    d.exams.map(e => `<option value="${e.examId}" ${e.examId===target?'selected':''}>${escapeHtml(e.examName)} (${e.questionCount}题)</option>`).join("");
+  if (target) loadReview();
+}
+document.getElementById("loadBtn").onclick = loadReview;
+
+// 学段适配：小学卷精简初中专属的进阶工具；初中卷保留完整工具条
+// 板块本身按卷面题型自动分组，两套大差不差，这里只收工具条 + 元信息
+const JUNIOR_ONLY_BTNS = ["reportBtn", "section-filter-level", "longBtn", "vocabBtn", "basketBtn"];
+const REGION_LABEL = {
+  "广州": "广州", "深圳": "深圳", "佛山": "佛山", "茂名": "茂名", "全省通用": "广东全省",
+  "guangzhou": "广州", "shenzhen": "深圳", "foshan": "佛山", "maoming": "茂名", "gd_province": "广东全省",
+};
+
+function applyStageLayout() {
+  const st = (reviewData && reviewData.stage) || "";
+  document.body.classList.remove("stage-primary", "stage-junior");
+  const isPrimary = st === "primary";
+  document.body.classList.add(isPrimary ? "stage-primary" : "stage-junior");
+  JUNIOR_ONLY_BTNS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = isPrimary ? "none" : "";
+  });
+  const meta = [];
+  if (reviewData.questionCount) meta.push(`共 ${reviewData.questionCount} 题`);
+  const grade = (reviewData.textbook && reviewData.textbook.grade) || reviewData.grade || "";
+  if (grade) meta.push(grade);
+  const region = REGION_LABEL[reviewData.region] || reviewData.region || "";
+  if (region) meta.push(region);
+  document.getElementById("examMeta").textContent = meta.join(" · ");
+}
+
+async function loadReview() {
+  const id = document.getElementById("examSelect").value;
+  if (!id && !window.OFFLINE_REVIEW) { toast("请先选择试卷"); return; }
+  try {
+    // 离线导出版：直接用内嵌数据，无需联网
+    reviewData = window.OFFLINE_REVIEW || await api("/api/exam/" + id + "/review");
+    // 把存成字典串/数组串的结构化字段拍平成可读文本，避免页面原样露出 {'question': ...}
+    (reviewData.questions || []).forEach(q => {
+      ["variant", "longSentence", "vocab"].forEach(f => {
+        if (q[f] != null && String(q[f]).trim()) q[f] = readableStruct(q[f]);
+      });
+    });
+    cur = 0;
+    // ?qid=36 按题号定位（判分后题目顺序会重排，索引不可靠）；?q=12 仍按序号
+    const qidp = params.get("qid");
+    if (qidp) {
+      const i = (reviewData.questions || []).findIndex(x => String(x.questionId) === String(qidp));
+      if (i >= 0) cur = i;
+    } else {
+      const qp = params.get("q");
+      if (qp !== null && !isNaN(parseInt(qp))) {
+        cur = Math.max(0, Math.min((reviewData.questions || []).length - 1, parseInt(qp)));
+      }
+    }
+    answerRevealed = false; blurred = false;
+    // ?reveal=1 直接进入"已公布答案"状态（老师备课时省一次点击）
+    if (params.get("reveal") === "1") answerRevealed = true;
+    document.getElementById("reviewArea").style.display = "flex";
+    document.getElementById("emptyState").style.display = "none";
+    const picker = document.getElementById("examPickerCard"); if (picker) picker.style.display = "none";
+    document.getElementById("examTitle").textContent = reviewData.examName;
+    document.getElementById("editLink").href = window.withShareCode("/upload.html?examId=" + id);
+    if (window.OFFLINE_REVIEW) document.getElementById("editLink").style.display = "none";
+    applyStageLayout();
+    syncControls();
+    renderReport();
+    renderSlide();
+    renderSections();
+    renderDots();
+  } catch (e) { toast("加载失败: " + e.message); }
+}
+
+/* 按句切分语篇（兼容旧浏览器）
+ *
+ * 分隔约定：
+ *   阅读语篇   —— 段落之间用 "\n\n"（解析层重建段落时用的）
+ *   听力原文   —— 每行一个说话人，用 "\n"
+ * 所以这里先按 "\n\n" 切块，块内再按 "\n" 继续切，
+ * 这样两种格式都能保持原有的换行层次。
+ * 返回 [{block: 段序号, text: 句子}]，段序号用于把句子还原成 <p>。
+ */
+function splitSentences(text) {
+  const out = [];
+  let blockNo = 0;
+  String(text).split(/\n{2,}/).forEach(block => {
+    /* ===== 发言轮次模型（关键）=====
+     *
+     * 听力原文的**音色是按发言轮次定的，不是按句号定的**：
+     *   "W: Yes. You'll get your card this afternoon. Now let me show you around…
+     *    And then we'll talk about your job duties."
+     * 这四句话全是**女声**（W 在说话），只是被 PDF 折成了多行；
+     * 直到出现下一个 "M:" 才换成男声。
+     *
+     * 所以切分必须：
+     *   1) 先按 "M:"/"W:" 标记把文本切成**发言轮次**；
+     *   2) 没有标记的行 = 上一轮的**续行**，并进当前轮次（不能另起一轮）；
+     *   3) 轮次内再按句号切句，但**每句都继承该轮次的性别**；
+     *   4) 徽标只挂在轮次的第一句上（后面几句是同一个人在说）。
+     *
+     * 早期版本按"行"切、靠 curGender 临时继承，遇到换行就丢性别，
+     * 于是 W 说的第二句变成默认音色 —— 用户反馈的"音色被句号划分"就是这个。
+     */
+    const turns = [];
+    block.split(/\n/).forEach(line => {
+      const t = line.trim();
+      if (!t) return;
+      const sp = parseSpeaker(t);
+      if (sp.tag) {
+        // 新的发言轮次
+        turns.push({ gender: sp.gender, tag: sp.tag, lines: [sp.rest] });
+      } else if (turns.length) {
+        // 续行：并入当前轮次（PDF 折行造成的）
+        turns[turns.length - 1].lines.push(t);
+      } else {
+        // 没有任何标记开头 —— 整段属于"旁白"，无性别
+        turns.push({ gender: "", tag: "", lines: [t] });
+      }
+    });
+
+    turns.forEach(turn => {
+      // 轮次内：先把折行拼回完整句子，再按句号切
+      const full = turn.lines.map(x => x.trim()).filter(Boolean).join(" ");
+      if (!full) return;
+      const parts = full.match(/[^.!?。！？]+[.!?。！？]*\s*/g) || [full];
+      const kept = parts.map(s => s.trim()).filter(Boolean);
+      kept.forEach((s, k) => out.push({
+        block: blockNo,
+        text: s,
+        // 轮次内所有句子共享同一个性别 —— 这就是"按发言轮次定音色"
+        gender: turn.gender,
+        // 徽标只在本轮第一句显示
+        tag: k === 0 ? turn.tag : "",
+        // 轮次序号：同一轮次 = 同一个音色
+        turn: turns.indexOf(turn)
+      }));
+    });
+    blockNo++;
+  });
+  return out.length ? out
+    : (String(text).trim() ? [{ block: 0, text: String(text).trim(), gender: "", tag: "", turn: 0 }] : []);
+}
+
+/* 说话人标记（"M:" / "W:" / "Man:" …）识别。
+ * 返回 {tag, gender, rest}；不是说话人标记则 tag 为空。
+ * 听力原文要求区分男女声，标记与后续句子要绑定在一起。 */
+function parseSpeaker(text) {
+  const m = /^\s*[\(\[【（]?\s*([A-Za-z一-鿿]{1,10})\s*[\)\]】）]?\s*[:：]\s*(.*)$/s.exec(String(text || ""));
+  if (!m) return { tag: "", gender: "", rest: String(text || "") };
+  const tag = m[1].trim();
+  const g = sentenceGender(tag + ":");
+  if (!g) return { tag: "", gender: "", rest: String(text || "") };
+  return { tag: tag + ":", gender: g, rest: m[2].trim() };
+}
+
+/* 在语篇里找出与依据句最匹配的句子，只标这一句。
+ *
+ * 原来的做法是拿依据句前 12 个字符做 includes 匹配，遇到
+ * "SoFi Stadium is the home venue…" 和 "Since its opening in 2020, SoFi Stadium…"
+ * 这种重复开头就会同时命中两句，整段被涂黄。改成按词重合度打分，
+ * 取重合度最高的那一句。
+ */
+function findEvidenceSentence(sentences, evidence) {
+  const ev = String(evidence || "").toLowerCase().trim();
+  if (!ev || !sentences.length) return -1;
+  const evWords = ev.split(/[^a-z0-9']+/i).filter(w => w.length > 2);
+  if (!evWords.length) return -1;
+  const evSet = new Set(evWords);
+
+  let best = -1, bestScore = 0;
+  sentences.forEach((s, i) => {
+    const text = typeof s === "string" ? s : s.text;
+    const words = text.toLowerCase().split(/[^a-z0-9']+/i).filter(w => w.length > 2);
+    const set = new Set(words);
+    let hit = 0;
+    evSet.forEach(w => { if (set.has(w)) hit++; });
+    // 归一化，避免长句仅因字多而占优
+    const score = hit / evSet.size;
+    // 完全包含依据句的直接判满分
+    if (text.toLowerCase().includes(ev)) { best = i; bestScore = 2; return; }
+    if (score > bestScore) { bestScore = score; best = i; }
+  });
+  // 重合度过低说明压根不是同一句，不要乱涂
+  return bestScore >= 0.5 ? best : -1;
+}
+
+/* ---------- 听力原文朗读 ----------
+ *
+ * 优先用**服务端合成的自然语音**（mp3），因为浏览器自带的 Web Speech
+ * 依赖操作系统音色：Windows 上的 "Microsoft David" 语调平直、停顿突兀，
+ * 一听就是"机器人在念"，而且音色表还是异步加载的，换台电脑就变声。
+ * 服务端合成则音色统一，Windows / Mac / 手机听下来完全一致。
+ *
+ * 服务端不可用（离线导出 / 网络不通 / 合成失败）时自动回退到 Web Speech，
+ * 保证任何环境下都至少能读出来，不会卡住。
+ */
+const audioPlayer = {
+  on: false,
+  sentences: [],
+  genders: [],
+  nodes: [],
+  idx: -1,
+  voice: null,
+  // 服务端音频模式
+  server: false,
+  audio: null,        // 当前播放的 HTMLAudioElement
+  queue: [],          // [{text, url}] 服务端已合成的句子队列
+  preloading: false,
+};
+
+/* 挑选最自然的英语音色（回退到浏览器朗读时用）。
+ *
+ * 不指定 voice 时，浏览器会用系统默认音色——Windows 上的 "Microsoft David"
+ * 是老式合成器，听起来非常"人机"。这里按优先级挑：
+ *   1. 系统/浏览器标记为网络音色的（localService=false）——通常是神经网络音色，最自然
+ *   2. 名字里带 Natural / Enhanced / Premium / Google / Samantha / Ava 等关键字的
+ *   3. 任意 en-US 音色
+ * 4. 任意 en 音色
+ */
+const VOICE_PRIORITY = [
+  "natural", "neural", "enhanced", "premium", "siri",
+  "google us english", "google uk english",
+  "microsoft ava", "microsoft aria", "microsoft jenny", "microsoft guy",
+  "microsoft david", "microsoft zira", "microsoft mark",
+  "samantha", "alex", "daniel", "karen", "moira", "tessa",
+];
+
+function pickBestVoice() {
+  if (!("speechSynthesis" in window)) return null;
+  const voices = (__voices.length ? __voices : window.speechSynthesis.getVoices() || []);
+  if (!voices.length) return null;
+  const en = voices.filter(v => /^en(-|_|$)/i.test(v.lang || ""));
+  if (!en.length) return null;
+
+  let best = null, bestScore = -1;
+  en.forEach(v => {
+    let score = 0;
+    const name = (v.name || "").toLowerCase();
+    const lang = (v.lang || "").toLowerCase().replace("_", "-");
+    // 语言偏好：en-US > en-GB > 其它
+    if (lang === "en-us") score += 40;
+    else if (lang === "en-gb") score += 34;
+    else score += 20;
+    // 网络/神经网络音色更自然
+    if (v.localService === false) score += 30;
+    // 名字命中优先词
+    VOICE_PRIORITY.forEach((kw, i) => {
+      if (name.includes(kw)) score += Math.max(0, 22 - i * 1.6);
+    });
+    if (score > bestScore) { bestScore = score; best = v; }
+  });
+  return best;
+}
+
+/* 语速：默认比 1.0 稍慢一点，更接近真人朗读
+ * 0.75 / 1.0 / 1.25 三档对应"慢 / 正常 / 快" */
+function currentRate() {
+  const sel = document.getElementById("audioRate");
+  return parseFloat(sel && sel.value) || 1;
+}
+
+/* 句末停顿：真人说话句间有短暂停顿，机器朗读连成一片很生硬 */
+function pauseAfter(text) {
+  const t = (text || "").trim();
+  if (!t) return 320;
+  if (/[.!?]["')\]]?$/.test(t)) return 340;
+  if (/[,;:]$/.test(t)) return 220;
+  return 140;
+}
+
+function setAudioProgress(txt) {
+  const el = document.getElementById("audioProgress");
+  if (el) el.textContent = txt || "";
+}
+
+function stopAudio() {
+  audioPlayer.on = false;
+  audioPlayer.idx = -1;
+  audioPlayer.queue = [];
+  if (audioPlayer.audio) {
+    audioPlayer.audio.pause();
+    audioPlayer.audio.src = "";
+    audioPlayer.audio = null;
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  document.querySelectorAll("#passageBox .passage-sentence").forEach(s => s.classList.remove("playing"));
+  const pb = document.getElementById("playAudioBtn");
+  const sb = document.getElementById("stopAudioBtn");
+  if (pb) { pb.style.display = ""; pb.textContent = "▶ 播放听力"; }
+  if (sb) sb.style.display = "none";
+  setAudioProgress("");
+}
+
+/* 高亮当前朗读的句子 */
+function highlightPlaying(i) {
+  audioPlayer.nodes.forEach(n => n.classList.remove("playing"));
+  const node = audioPlayer.nodes[i];
+  if (node) {
+    node.classList.add("playing");
+    node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  setAudioProgress(`第 ${i + 1}/${audioPlayer.sentences.length} 句`);
+}
+
+/* ---------- 服务端音频播放 ---------- */
+
+/* 请求服务端把这一段文本合成成音频，返回可播放的 URL。
+ * 失败返回 null（调用方回退到浏览器朗读）。
+ * `gender` 传 "m"/"f" 时服务端会挑对应的男女音色。 */
+async function fetchServerAudio(text, lang, gender) {
+  if (window.OFFLINE_REVIEW) return null;   // 离线版没有服务端
+  try {
+    // 9 秒超时：服务端总预算是 20 秒，但用户不该干等那么久。
+    // 超时就立刻改用浏览器自带语音（还能按男女选音色），
+    // 宁可音色差一点，也不能出现"点了没反应"。
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    const g = gender ? `&gender=${encodeURIComponent(gender)}` : "";
+    let res;
+    try {
+      res = await fetch(`/api/tts?text=${encodeURIComponent(text)}&lang=${encodeURIComponent(lang || "en-US")}${g}`,
+        { signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob || blob.size < 200) return null;
+    return URL.createObjectURL(blob);
+  } catch (e) {
+    return null;
+  }
+}
+
+/* 预取后续**发言轮次**的音频，播放时不卡。
+ * 服务端会落盘缓存，第二次播放同一份卷子就完全不需要等待。
+ *
+ * 预取粒度与播放粒度一致（都是"一轮"），否则队列里的
+ * 单句音频根本命中不了播放时查找的"整轮文本"。 */
+function prefetchQueue(fromIdx) {
+  if (window.OFFLINE_REVIEW) return;
+  const nodes = audioPlayer.nodes;
+  const seen = new Set();
+  for (let k = fromIdx + 1; k < Math.min(fromIdx + 8, nodes.length); k++) {
+    const turn = (nodes[k].dataset && nodes[k].dataset.turn) || String(k);
+    if (seen.has(turn)) continue;
+    seen.add(turn);
+    // 找出这一轮的完整范围（向前找到轮首）
+    let first = k;
+    for (let j = k; j >= 0; j--) {
+      const t = (nodes[j].dataset && nodes[j].dataset.turn) || String(j);
+      if (t !== turn) break;
+      first = j;
+    }
+    let last = k;
+    for (let j = k; j < nodes.length; j++) {
+      const t = (nodes[j].dataset && nodes[j].dataset.turn) || String(j);
+      if (t !== turn) break;
+      last = j;
+    }
+    const text = nodes.slice(first, last + 1)
+      .map(n => stripSpeakerTag((n.textContent || "").trim()))
+      .filter(Boolean)
+      .join(" ");
+    if (!text) continue;
+    if (audioPlayer.queue.some(x => x.text === text && x.url)) continue;
+    const gender = (nodes[k].dataset && nodes[k].dataset.gender) || "";
+    fetchServerAudio(text, "en-US", gender).then(url => {
+      if (!url) return;
+      const at = audioPlayer.queue.findIndex(x => x.text === text && !x.url);
+      if (at >= 0) audioPlayer.queue[at].url = url;
+      else if (!audioPlayer.queue.some(x => x.text === text)) audioPlayer.queue.push({ text, url });
+    }).catch(() => {});
+  }
+}
+
+/* 用服务端音频朗读第 i 句；成功返回 true，失败返回 false（交回退逻辑）。
+ *
+ * **按发言轮次合成，而不是按句合成**：
+ * 同一轮次（W 之后遇到 M 之前）的所有句子本来就是一个人在说，
+ * 如果一句一合成，每句都会单独请求一次、单独挑一次音色，
+ * 听感上就会出现"同一句话里音色在跳"（用户反馈的"音色被句号划分"）。
+ * 这里把整轮合成成一个音频 —— 音色天然统一，音质也更连贯。
+ */
+function playServerSentence(i) {
+  return new Promise(resolve => {
+    const nodes = audioPlayer.nodes;
+    if (i >= nodes.length) { resolve(false); return; }
+    const text = (audioPlayer.sentences[i] || nodes[i].textContent || "").trim();
+    if (!text) { resolve(false); return; }
+
+    // 找出本句所属的发言轮次（连续同 turn 的句子）
+    // 轮次范围要**向前**找到轮首：即使从轮次中间开始播放，
+    // 也要把这一轮完整地合成出来，音色才与整轮一致。
+    const turn = (nodes[i].dataset && nodes[i].dataset.turn) || String(i);
+    let first = i;
+    for (let k = i; k >= 0; k--) {
+      const t = (nodes[k].dataset && nodes[k].dataset.turn) || String(k);
+      if (t !== turn) break;
+      first = k;
+    }
+    let last = i;
+    for (let k = i; k < nodes.length; k++) {
+      const t = (nodes[k].dataset && nodes[k].dataset.turn) || String(k);
+      if (t !== turn) break;
+      last = k;
+    }
+    const gender = (nodes[i].dataset && nodes[i].dataset.gender) || sentenceGender(text);
+    // 整轮文本（剥掉标签、拼回完整句子）
+    const turnText = nodes.slice(first, last + 1)
+      .map(n => stripSpeakerTag((n.textContent || "").trim()))
+      .filter(Boolean)
+      .join(" ");
+
+    // 队列里已有就直接播
+    let hit = audioPlayer.queue.find(x => x.text === turnText && x.url);
+    const start = (url) => {
+      if (!audioPlayer.on) { resolve(false); return; }
+      const a = new Audio(url);
+      a.playbackRate = currentRate();
+      audioPlayer.audio = a;
+      highlightPlaying(i);
+      prefetchQueue(last);
+      // 播放的是整轮音频，所以结束时一次性跳到本轮最后一句
+      const next = () => {
+        if (!audioPlayer.on) { resolve(false); return; }
+        audioPlayer.idx = last + 1;
+        resolve(true);
+      };
+      a.onended = next;
+      a.onerror = () => resolve(false);
+      a.play().catch(() => resolve(false));
+    };
+
+    if (hit) { start(hit.url); return; }
+
+    // 没有缓存 → 现去合成（按 M:/W: 区分男女音色，整轮一个音频）
+    fetchServerAudio(turnText, "en-US", gender).then(url => {
+      if (!url) { resolve(false); return; }
+      audioPlayer.queue.push({ text: turnText, url });
+      start(url);
+    }).catch(() => resolve(false));
+  });
+}
+
+/* 去掉句首的说话人标记（M: / W: / Man: …）。
+ * 服务端合成时已经剥离过一遍，但浏览器朗读是回退路径，
+ * 这条路径不经过服务端，所以前端也要剥一次，两条路径发音才一致。 */
+function stripSpeakerTag(text) {
+  let s = String(text || "");
+  const re = /^\s*[\(\[【（]?\s*(?:M|W|F|Mr|Mrs|Ms|Man|Woman|Boy|Girl|Ann|Anna|Tom|Bob|David|Sarah|Linda|John|Mary|Peter|Jane|Mike|Kate|Lucy|Jack|Emma|Oliver|Sophia|Nancy|Harry|Interviewer|Reporter|Host|Speaker|Listener|Student|Teacher|旁白|记者|老师|同学|男|女|男声|女声|主持人)\s*[\)\]】）]?\s*[:：]\s*/i;
+  let prev = null;
+  while (prev !== s) { prev = s; s = s.replace(re, ""); }
+  return s.trim();
+}
+
+/* 回退：用浏览器自带的语音合成朗读第 i 句
+ *
+ * 同样**按发言轮次**整轮朗读：同一轮次的所有句子是一个人说的，
+ * 必须用同一个音色、一次说完，否则句号之间音色会跳。
+ */
+function playBrowserSentence(i) {
+  return new Promise(resolve => {
+    const nodes = audioPlayer.nodes || [];
+    const raw = audioPlayer.sentences[i];
+    if (!raw) { resolve(false); return; }
+    // 本句所属的发言轮次（连续同 turn 的句子）
+    // 轮次范围向前找到轮首，保证整轮音色一致
+    const turn = (nodes[i] && nodes[i].dataset && nodes[i].dataset.turn) || String(i);
+    let first = i;
+    for (let k = i; k >= 0; k--) {
+      const t = (nodes[k].dataset && nodes[k].dataset.turn) || String(k);
+      if (t !== turn) break;
+      first = k;
+    }
+    let last = i;
+    for (let k = i; k < nodes.length; k++) {
+      const t = (nodes[k].dataset && nodes[k].dataset.turn) || String(k);
+      if (t !== turn) break;
+      last = k;
+    }
+    const text = nodes.slice(first, last + 1)
+      .map(n => stripSpeakerTag((n.textContent || "").trim()))
+      .filter(Boolean)
+      .join(" ");
+    if (!text) { resolve(false); return; }
+    // 等音色表就绪再挑音色：不等的话挑不到，M/W 会用同一个默认音色
+    ensureVoices().then(() => {
+      const u = new SpeechSynthesisUtterance(text);
+      // M: 用男声、W: 用女声，回退路径也要能听出对话。
+      // 性别从 audioPlayer.genders 取（渲染时已按说话人继承到每句）。
+      const g = (audioPlayer.genders && audioPlayer.genders[i]) || sentenceGender(raw);
+      const plan = pickVoicePlan(g);
+      const voice = plan.voice || audioPlayer.voice || pickBestVoice();
+      if (voice) { u.voice = voice; u.lang = voice.lang; }
+      else u.lang = "en-US";
+      u.rate = currentRate();
+      // 音高：男声压低、女声抬高（美式中性音色靠这个区分男女）
+      u.pitch = plan.pitch || 1.0;
+      u.volume = 1;
+
+      const next = () => {
+        if (!audioPlayer.on) { resolve(false); return; }
+        audioPlayer.idx = last + 1;
+        resolve(true);
+      };
+      u.onend = next;
+      u.onerror = next;
+      highlightPlaying(i);
+      window.speechSynthesis.speak(u);
+    }).catch(() => resolve(false));
+  });
+}
+
+/* 逐句播放主循环：优先服务端音频，任何一步失败自动回退浏览器朗读 */
+async function playSequence(fromIdx) {
+  if (!audioPlayer.on) return;
+  let i = fromIdx;
+  while (audioPlayer.on && i < audioPlayer.sentences.length) {
+    let ok = false;
+    if (audioPlayer.server) {
+      ok = await playServerSentence(i);
+      if (!ok && !audioPlayer.on) return;
+    }
+    if (!ok) {
+      if (!audioPlayer.server) {
+        ok = await playBrowserSentence(i);
+      } else {
+        // 服务端这一句失败 → 退回浏览器朗读这一句，之后仍尝试服务端
+        ok = await playBrowserSentence(i);
+        audioPlayer.server = false;   // 整段退回，避免每句都等一次超时
+      }
+    }
+    if (!ok || !audioPlayer.on) break;
+    i = audioPlayer.idx;
+    // 句间停顿：真人说话句间有短暂停顿，机器朗读连成一片很生硬
+    await new Promise(r => setTimeout(r, pauseAfter(audioPlayer.sentences[i - 1] || "")));
+  }
+  if (audioPlayer.on) stopAudio();
+}
+
+function speakNext() {
+  if (!audioPlayer.on) return;
+  if (audioPlayer.idx >= audioPlayer.sentences.length) { stopAudio(); return; }
+  const i = audioPlayer.idx;
+  highlightPlaying(i);
+  playSequence(i);
+}
+
+/* 从指定句开始朗读（点击原文句子即可重听该句） */
+function playFrom(index) {
+  const nodes = [...document.querySelectorAll("#passageBox .passage-sentence")];
+  if (!nodes.length) { toast("本题没有可朗读的听力原文"); return; }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (audioPlayer.audio) { audioPlayer.audio.pause(); audioPlayer.audio.src = ""; audioPlayer.audio = null; }
+  audioPlayer.on = true;
+  audioPlayer.nodes = nodes;
+  // 说话人标签是独立渲染的，textContent 里会带上它 —— 朗读时要剥掉，
+  // 否则会念出"M:"、"W:"这种标记。
+  //
+  // 但性别必须**单独记下来**：剥掉标记之后文本里就看不出是谁说话了，
+  // 后面挑音色就永远挑成同一个 → M/W 一个声。
+  // 渲染时每个句子节点上已经写了 data-gender（按说话人继承），直接取。
+  audioPlayer.sentences = nodes.map(n => stripSpeakerTag(n.textContent.trim()) || n.textContent.trim());
+  audioPlayer.genders = nodes.map(n => (n.dataset && n.dataset.gender) || "");
+  audioPlayer.idx = Math.max(0, Math.min(index, nodes.length - 1));
+  if (!audioPlayer.voice) audioPlayer.voice = pickBestVoice();
+  document.getElementById("playAudioBtn").style.display = "none";
+  document.getElementById("stopAudioBtn").style.display = "";
+  playSequence(audioPlayer.idx);
+}
+
+/* ===== 句子朗读模式：点哪句读哪句 ===== */
+
+/* 判断一句话是男声还是女声。
+ *
+ * 听力原文里 "M:" 表示男声、"W:" 表示女声（题目明确要求区分），
+ * 服务端按这个参数挑微软的男女神经网络音色，读出来才能听出对话。
+ */
+function sentenceGender(text) {
+  const raw = String(text || "");
+  // 允许传入单独的标签（如 "M" / "Man"）或整句（"M: Hello"）
+  const m = /^\s*[\(\[【（]?\s*([A-Za-z一-鿿]{1,10})\s*[\)\]】）]?\s*[:：]/.exec(raw);
+  const tag = (m ? m[1] : raw.trim()).toLowerCase();
+  if (!tag) return "";
+  if (["m", "man", "boy", "男", "男声"].includes(tag)) return "m";
+  if (["w", "f", "woman", "girl", "女", "女声"].includes(tag)) return "f";
+  if (["tom", "bob", "david", "john", "peter", "mike", "jack", "oliver", "harry"].includes(tag)) return "m";
+  if (["ann", "anna", "sarah", "linda", "mary", "jane", "kate", "lucy", "emma", "sophia", "nancy"].includes(tag)) return "f";
+  return "";
+}
+
+/* 朗读**单独一句**（句子朗读模式的核心动作）。
+ *
+ * 与 playFrom 的区别：
+ *   playFrom —— 连续播放后面所有句子（听力重听用）
+ *   readSentence —— 只读这一句，读完就停（点哪句读哪句）
+ */
+async function readSentence(index, node) {
+  const nodes = [...document.querySelectorAll("#passageBox .passage-sentence")];
+  if (!nodes.length) { toast("本题没有可朗读的原文"); return; }
+  const i = Math.max(0, Math.min(index, nodes.length - 1));
+  const el = node || nodes[i];
+  const raw = (el ? el.textContent : "").trim();
+  if (!raw) return;
+
+  // 停掉正在进行的连续播放，避免两句叠在一起
+  stopAudio();
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+
+  const flash = () => {
+    if (!el) return;
+    el.classList.add("reading-now");
+    setTimeout(() => el.classList.remove("reading-now"), 1200);
+  };
+  // 性别：优先用 DOM 上的 data-gender（渲染时已按说话人继承），
+  // 其次看这句自己的 "M:"/"W:" 标记。
+  // 注意：音色是按**发言轮次**定的 —— W 说的所有句子共用女声，
+  // 直到遇到下一个 M 才换人。所以取本句所在轮次的性别。
+  const turn = (el && el.dataset && el.dataset.turn) || String(i);
+  let gender = (el && el.dataset && el.dataset.gender) || sentenceGender(raw);
+  for (let k = i; k >= 0; k--) {
+    const n = nodes[k];
+    if (!n || !n.dataset) continue;
+    if ((n.dataset.turn || String(k)) !== turn) break;
+    if (n.dataset.gender) { gender = n.dataset.gender; break; }
+  }
+  // 去掉 "M:" 这类标记再送去合成（服务端也会剥，双保险）
+  const clean = stripSpeakerTag(raw) || raw;
+
+  let url = null;
+  if (!window.OFFLINE_REVIEW) {
+    url = await fetchServerAudio(clean, "en-US", gender);
+  }
+  if (url) {
+    const a = new Audio(url);
+    a.playbackRate = currentRate();
+    try { await a.play(); flash(); return; }
+    catch (e) { /* 播放失败 → 落到浏览器朗读 */ }
+  }
+  // 回退：浏览器自带语音（按性别挑音色）
+  if (!("speechSynthesis" in window)) { toast("当前浏览器不支持语音朗读"); return; }
+  // 音色表是异步加载的，先确保就绪，否则挑不到音色 → M/W 一个声
+  await ensureVoices();
+  const u = new SpeechSynthesisUtterance(clean);
+  const plan = pickVoicePlan(gender);
+  if (plan.voice) { u.voice = plan.voice; u.lang = plan.voice.lang; }
+  else u.lang = "en-US";
+  u.rate = currentRate();
+  u.pitch = plan.pitch || 1.0;
+  u.onstart = flash;
+  window.speechSynthesis.speak(u);
+}
+
+/* ---------- 浏览器音色 ---------- *
+ * 语音表是**异步加载**的：页面刚打开时 getVoices() 返回空数组，
+ * 要等 voiceschanged 事件触发后才填充。
+ * 之前没等就直接挑音色 → 挑不到 → M/W 全用系统默认音色 → 男女不分。
+ * 现在：页面加载就开始监听并缓存，朗读前确保音色表已就绪。
+ */
+let __voices = [];
+let __voicesReady = null;
+
+function loadVoices() {
+  if (!("speechSynthesis" in window)) return [];
+  try {
+    const v = window.speechSynthesis.getVoices();
+    if (v && v.length) __voices = v;
+  } catch (e) { /* 某些浏览器在未就绪时会抛 */ }
+  return __voices;
+}
+
+/* 等音色表就绪（最多 timeout 毫秒）。 */
+function ensureVoices(timeout) {
+  if (!("speechSynthesis" in window)) return Promise.resolve([]);
+  const t = timeout || 2500;
+  if (loadVoices().length) return Promise.resolve(__voices);
+  if (__voicesReady) return __voicesReady;
+  __voicesReady = new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try { clearInterval(timer); } catch (e) {}
+      resolve(loadVoices());
+    };
+    try {
+      window.speechSynthesis.addEventListener("voiceschanged", finish, { once: true });
+    } catch (e) {
+      try { window.speechSynthesis.onvoiceschanged = finish; } catch (e2) {}
+    }
+    // 有些浏览器不触发事件，主动轮询几次
+    let n = 0;
+    const timer = setInterval(() => {
+      n++;
+      if (loadVoices().length || n * 120 > t) finish();
+    }, 120);
+  });
+  return __voicesReady;
+}
+
+if ("speechSynthesis" in window) {
+  loadVoices();
+  try {
+    window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+  } catch (e) {}
+}
+
+/* 音色名里的性别词。
+ * 注意用整词匹配：'female' 里含 'male'，用子串匹配会把女声当成男声。 */
+const _VOICE_MALE = /\b(guy|daniel|david|mark|thomas|ryan|james|george|alex|fred|oliver|male|man|george|matthew|brian|roger|christopher|eric|andrew)\b/i;
+const _VOICE_FEMALE = /\b(samantha|zira|ava|aria|jenny|susan|hazel|female|woman|karen|moira|tessa|victoria|serena|sonia|natasha|libby|emma|mary|leah|michelle|ana)\b/i;
+
+/* 浏览器回退时的音色 + 音高方案。
+ *
+ * 关键取舍：**高考听力录音是美式（en-US）**，英式（en-GB）虽然男女
+ * 分得更明显，但口音不正宗，听感明显不如上一版的服务器美式音色。
+ * 所以优先级是：
+ *   1. 美式男声（Edge 的 Microsoft Guy/Aria Natural 等）—— 最佳
+ *   2. 美式中性音色（Chrome 的 Google US English）+ 音高区分男女
+ *   3. 英式男女音色 —— 最后兜底（能分男女，但口音差）
+ *
+ * 返回 { voice, pitch }，pitch 用 SpeechSynthesis 的 0.5~2 范围。
+ */
+function pickVoicePlan(gender) {
+  const g = gender === "m" ? "m" : gender === "f" ? "f" : "";
+  const voices = (__voices.length ? __voices : window.speechSynthesis.getVoices() || []);
+  const en = voices.filter(v => /^en(-|_|$)/i.test(v.lang || ""));
+  if (!en.length) return { voice: null, pitch: 1.0 };
+
+  const langOf = v => (v.lang || "").toLowerCase().replace("_", "-");
+  const isUS = v => langOf(v) === "en-us";
+  const isGB = v => langOf(v) === "en-gb";
+
+  // 男女各挑一个候选：先找"该性别 + 美式"，再退到"该性别 + 任意"
+  const matchGender = (v, want) => {
+    const name = v.name || "";
+    if (want === "m") {
+      if (_VOICE_FEMALE.test(name)) return false;
+      return _VOICE_MALE.test(name);
+    }
+    if (want === "f") {
+      if (_VOICE_MALE.test(name) && !_VOICE_FEMALE.test(name)) return false;
+      return _VOICE_FEMALE.test(name);
+    }
+    return true;
+  };
+
+  if (g) {
+    const cand = en.filter(v => matchGender(v, g));
+    // 1) 美式同性别音色
+    const us = cand.find(v => isUS(v));
+    if (us) return { voice: us, pitch: g === "m" ? 0.95 : 1.06 };
+    // 2) 美式中性音色 + 音高区分（Chrome 的 Google US English 走这条）
+    const usNeutral = en.find(v => isUS(v) && !_VOICE_MALE.test(v.name || "") && !_VOICE_FEMALE.test(v.name || ""));
+    if (usNeutral) return { voice: usNeutral, pitch: g === "m" ? 0.78 : 1.26 };
+    // 3) 英式同性别音色（能分男女但口音差）
+    const gb = cand.find(v => isGB(v)) || cand[0];
+    if (gb) return { voice: gb, pitch: g === "m" ? 0.9 : 1.12 };
+  }
+
+  // 没有性别要求：挑最好的美式音色
+  const plain = en.find(v => isUS(v)) || en.find(v => isGB(v)) || en[0];
+  return { voice: plain, pitch: 1.0 };
+}
+
+function pickVoiceByGender(gender) {
+  return pickVoicePlan(gender).voice;
+}
+
+// wordclick.js 在「标记模式」和「句子朗读模式」下都会回调这里，
+// 统一实现放在文件末尾（唯一定义），避免被标记版覆盖导致朗读失效。
+
+function playAudio() {
+  if (window.OFFLINE_REVIEW) {
+    // 离线导出版没有服务端，用浏览器自带语音朗读
+    if (!("speechSynthesis" in window)) {
+      toast("当前浏览器不支持语音朗读，请改用 Chrome / Edge");
+      return;
+    }
+    audioPlayer.server = false;
+  } else {
+    audioPlayer.server = true;
+  }
+  if (!document.querySelectorAll("#passageBox .passage-sentence").length) {
+    toast("本题没有可朗读的听力原文"); return;
+  }
+  // 音色表是异步加载的，等 voiceschanged 再读（回退朗读时需要）
+  if (!audioPlayer.voice) {
+    const v = pickBestVoice();
+    if (v) audioPlayer.voice = v;
+  }
+  playFrom(0);
+}
+
+function renderSlide() {
+  const q = reviewData.questions[cur];
+  const box = document.getElementById("passageBox");
+  // 七选五选项是全模块共用的选项池：个别题解析时漏掉选项，从同模块其他题补齐
+  if (q.type === "seven_choose_five" && (!q.options || !q.options.length)) {
+    const pool = (reviewData.questions || []).find(x => (x.module_id || x.type) === (q.module_id || q.type) && x.options && x.options.length);
+    if (pool) q.options = pool.options.slice();
+  }
+
+  // 左栏内容：听力题优先用 AI 男女对话脚本，其次听力原文，其他题用完整语篇。
+  // 听填信息（信息卡）直接展示信息卡原文 passage，不用独白 transcript。
+  const isInfoCard = (q.module_id || "") === "listening_d";
+  const listeningSrc = (q.dialogue || q.transcript || "").trim();
+  const leftText = isInfoCard
+    ? (q.passage || "")
+    : (q.type === "listening" && listeningSrc ? listeningSrc : (q.passage || ""));
+  const leftTitle = isInfoCard
+    ? "📄 原文语篇"
+    : (q.type === "listening" && listeningSrc ? "🎧 听力原文" : "📄 原文语篇");
+
+  // 左栏：完整语篇，按句切分便于标记依据
+  if (leftText && leftText.trim()) {
+    const sents = splitSentences(leftText);
+    // 该题型涉及的所有空号（用于把原文里的裸题号渲染成可见空格）
+    const blankMod = q.module_id || q.type;
+    const blankNums = (reviewData.questions || [])
+      .filter(x => (x.module_id || x.type) === blankMod && x.questionId)
+      .map(x => Number(x.questionId))
+      .filter(n => !isNaN(n));
+    // 按段落分组渲染成 <p>，段落之间自然留白，段内交给浏览器折行。
+    // 分篇标记（A/B/C/D）单独渲染成小标题标签。
+    // 说话人标记（M:/W:）要保留，并把性别传给句子（data-gender），
+    // 否则同一说话人的后续句子会丢掉归属，朗读时听不出男女。
+    let html = "", curBlock = null, open = false;
+    sents.forEach((s, i) => {
+      if (s.block !== curBlock) {
+        if (open) { html += "</p>"; open = false; }
+        curBlock = s.block;
+      }
+      if (/^[A-H]$/.test(s.text)) {
+        html += `<p class="passage-tag">${escapeHtml(s.text)}</p>`;
+        return;
+      }
+      // 拆出说话人标记："M: Do I need..." → 标签 "M:" + 正文
+      // 切句阶段已经把标记摘走了（s.tag），这里要把它渲染成徽标，
+      // 否则页面上就看不到 "M:" / "W:" 的标签了。
+      const sp = parseSpeaker(s.text);
+      const g = sp.gender || s.gender || "";
+      const body = sp.tag ? sp.rest : s.text;
+      if (!body) return;
+      if (!open) { html += "<p>"; open = true; }
+      const tagText = sp.tag || s.tag || "";
+      const tagHtml = tagText
+        ? `<span class="spk spk-${g}">${escapeHtml(tagText)}</span>` : "";
+      // data-turn：同一发言轮次 = 同一个音色（渲染、朗读、高亮都以它为准）
+      html += `<span class="passage-sentence" data-i="${i}" data-turn="${s.turn != null ? s.turn : i}"${g ? ` data-gender="${g}"` : ""}>${tagHtml}${passageHtml(body, q.module_id || q.type, blankNums)} </span>`;
+    });
+    if (open) html += "</p>";
+    box.innerHTML = html;
+    // 只标黄依据所在的那一句，避免整片高亮
+    if (q.evidence && q.evidence.trim()) {
+      const idx = findEvidenceSentence(sents, q.evidence);
+      if (idx >= 0) {
+        const node = box.querySelector(`.passage-sentence[data-i="${idx}"]`);
+        // 切句失败时长句会吞掉整段（如日历/表格），这种不涂整段，避免满屏黄
+        if (node && node.textContent.trim().length <= 120) node.classList.add("evidence");
+      }
+    }
+    box.classList.toggle("blurred", blurred);
+  } else {
+    box.innerHTML = '';
+    box.classList.remove("blurred");
+  }
+  document.getElementById("passageTitle").textContent = leftTitle;
+  // 听力题（含情景对话）、写作题不设"原文语篇"模块：听力无需语篇，写作要求已在题干；无独立语篇则隐藏左栏。
+  // 听填信息（listening_d）本身就是信息卡语篇，左栏整段展示，不隐藏。
+  const mod = q.module_id || "";
+  const isNoPassagePart = mod !== "listening_d" && (/^listening_/.test(mod) || q.type === "listening" || q.type === "writing");
+  const hasPassage = !isNoPassagePart && !!(leftText && leftText.trim());
+  stage().classList.toggle("no-passage", !hasPassage);
+
+  // 听力播放栏：只有「听力题且有听力原文」时才出现
+  stopAudio();
+  const audioBar = document.getElementById("audioBar");
+  const hasTranscript = !isInfoCard && q.type === "listening" && listeningSrc;
+  audioBar.style.display = hasTranscript ? "inline-flex" : "none";
+  if (hasTranscript) {
+    document.getElementById("playAudioBtn").onclick = playAudio;
+    document.getElementById("stopAudioBtn").onclick = stopAudio;
+  }
+
+  // 右栏：题目
+  const opts = q.options || [];
+  // 听填信息（信息卡）：题干整段放左栏语篇，右栏不单列题目，答案汇总五个空
+  const infoCardAnswers = isInfoCard
+    ? (reviewData.questions || []).filter(x => (x.module_id || "") === "listening_d")
+        .map(x => ({ no: String(x.questionId), ans: unwrapDictStr(x.answer || "").trim(), cur: String(x.questionId) === String(q.questionId) }))
+    : [];
+  const ansLetter = (q.answer || "").trim().charAt(0).toUpperCase();
+  // 七选五的选项是全卷共用的选项池，不能当选择题点选；
+  // 只要有独立选项就允许点选练习，标准答案缺失时不判对错（checkOption 兜底）
+  const isChoice = opts.length > 0 && q.type !== "seven_choose_five";
+  // 判断题用 T/F 而不是 A/B
+  const isTF = q.type === "tf";
+  // 选项原始值自带 "A. " 前缀，列表里再标一次字母会变成 "A. A business client."
+  const optImgs = q.optionImages || [];
+  const optCount = Math.max(opts.length, optImgs.length, isTF ? 2 : 0);
+  const ansText = unwrapDictStr(q.answer || "").trim();
+  // 单字母选择题答案（A/B/C/D、T/F，可含 A/B 备选）才用绿色小块；
+  // 多词简答、短语、长句答案走普通内联排版——.ans-val 是 inline-flex，
+  // 单词被拆成 span 后，span 之间的纯空格文本节点在 flex 里不生成 item，会被吞掉导致词黏连。
+  const ansLetterLike = /^[A-H](\/[A-H])?$/i.test(ansText);
+  const optionsHtml = Array.from({ length: optCount }, (_, i) => {
+    const letter = isTF ? (i === 0 ? "T" : "F") : String.fromCharCode(65 + i);
+    const rawText = stripOptLabel(opts[i] || "");
+    const text = rawText ? escapeHtml(rawText) : "";
+    const img = optImgs[i]
+      ? `<img class="opt-img" src="${escapeHtml(optImgs[i])}" alt="选项${letter}" onerror="this.remove()">`
+      : "";
+    return `<li data-letter="${letter}">${img}<span class="opt-text">${text}</span></li>`;
+  }).join("");
+  const student = q.studentAnswer ? `
+    <div class="student-line"><strong>学生作答：</strong>${escapeHtml(q.studentAnswer)}
+      ${q.isCorrect === true ? '<span style="color:var(--green)"> ✓ 正确</span>' :
+        q.isCorrect === false ? '<span style="color:var(--red)"> ✗ 错误</span>' :
+        '<span style="color:var(--muted)">（待教师确认）</span>'}</div>` : "";
+  const evidence = q.evidence ? `<div class="evi-line">📍 依据：${escapeHtml(q.evidence)}</div>` : "";
+  // 无标准答案 / AI·规则兜底题：讲评页就地补写、修正入口（保存后入库）
+  // 原卷(paper/original)、人工(manual)答案已可靠，不再显示改写框
+  const weakAns = ["ai", "rule", "ai_verified"].includes(q.answerSource);
+  const manualAnswerHtml = (ansText && !weakAns) ? "" : `
+    <div class="manual-answer">
+      <div class="ma-tip">${ansText ? "本题答案由系统兜底生成，如不准可在这里修正：" : "本题原卷未提供标准答案，可在这里补写："}</div>
+      <div class="ma-row">
+        <input id="manualAnsInput" placeholder="选择题填 A/B/C/D，填空题填答案词" value="${escapeHtml(ansText)}">
+        <button class="btn btn-primary btn-sm" onclick="saveManualAnswer()">保存答案</button>
+      </div>
+    </div>`;
+  // 思路点拨与选项解析拆成两个独立色块
+  const split = splitAnalysis(q.analysis || "");
+  const analysis = split.thinking ? `<div class="think-box"><div class="box-label">思路点拨</div><div class="box-body">${formatAnalysis(split.thinking)}</div></div>` : "";
+  const optionBox = split.options ? `<div class="option-box"><div class="box-label">选项解析</div><div class="box-body">${formatAnalysis(split.options)}</div></div>` : "";
+  const kpArr = Array.isArray(q.knowledgePoints) ? q.knowledgePoints
+    : (q.knowledgePoints ? String(q.knowledgePoints).split(/[、,，]/).map(x => x.trim()).filter(Boolean) : []);
+  const kps = kpArr.length ? `
+    <div class="kp-box"><strong style="font-size:13px">知识考点：</strong>${kpArr.map(k => `<span class="kp-chip">${escapeHtml(k)}</span>`).join("")}</div>` : "";
+
+  // 写作题专项面板：题目分析 / 写作思路 / 高级词汇 / 句型句式 / 优秀范文
+  const writingPanel = q.type === "writing" ? buildWritingPanel(q) : "";
+
+  // 读后续写：段落开头语单独成块展示，不与题干文字挤在一起
+  const openersMatch = /【续写段落开头语】\n([\s\S]*)$/.exec(String(q.stem || ""));
+  const stemText = openersMatch ? String(q.stem).slice(0, openersMatch.index).trim() : String(q.stem || "");
+  const imagesHtml = (q.images || []).map(u =>
+    `<img class="q-img" src="${escapeHtml(u)}" alt="题目配图" onerror="this.remove()" style="max-width:300px;margin:8px 0;border-radius:8px;border:1px solid var(--border);background:#fff">`
+  ).join("");
+  const openersHtml = openersMatch ? `
+    <div class="openers-box">
+      <div class="openers-t">📌 续写段落开头语<span>（这两句是卷面给的，每段必须从它开始写）</span></div>
+      ${openersMatch[1].split("\n").filter(x => x.trim()).map(x => {
+        const t = x.replace(/^第\d+段[：:]\s*/, "");
+        return `<div class="opener-item">${escapeHtml(t)}</div>`;
+      }).join("")}
+    </div>` : "";
+
+  // 写作范文已在写作面板(buildWritingPanel)内展示，答案区不再重复；翻译参考译文保留
+  const typeExtra = "";
+  const typeExtra2 = q.type === "translation" && q.referenceTranslation
+    ? `<div class="analysis-box" style="background:#f0fdf4"><strong>🌐 参考译文：</strong><br>${escapeHtml(q.referenceTranslation)}</div>` : "";
+  const typeExtra3 = "";   // 听力原文已放左栏，不在题目区重复
+  // 六维讲评标签（有内容的维度才显示，数据接入后自动扩展）
+  // "大意"这一栏给的是**题意中文翻译**（见后端 build_gist），不是英文原文。
+  const dims = [
+    { name: "大意", val: q.gist },
+    { name: "长难句", val: q.longSentence },
+    { name: "词汇", val: q.vocab },
+    { name: "语言点", val: Array.isArray(q.knowledgePoints) ? q.knowledgePoints.join("、") : (q.knowledgePoints ? String(q.knowledgePoints) : "") }
+  ].filter(d => d.val && String(d.val).trim());
+  const dimHtml = dims.length ? `
+    <div class="dim-tabs">${dims.map((d, i) => `<span class="dim-tab ${i===0?'active':''}" data-i="${i}">${d.name}</span>`).join("")}</div>
+    <div class="dim-content" id="dimContent">${formatAnalysis(dims[0].val)}</div>` : "";
+
+  // ---- 练一练 / 巩固单 ----
+  const examTb = reviewData.textbook || {};
+  const hasTb = !!(examTb.book_id && q.unit_no);
+  const practiceHtml = hasTb ? `
+    <div class="practice-box" id="practiceBox" style="margin-top:12px;padding:12px 14px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;font-size:13px">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <span style="font-size:14px">📚</span>
+        <span style="font-weight:600;color:#1E3A8A">练一练</span>
+        <span style="color:#64748B">· ${examTb.edition || ''} ${examTb.grade || ''}${examTb.volume || ''}</span>
+      </div>
+      <div style="color:#1E40AF;margin-bottom:8px">
+        对应 <b>Unit ${q.unit_no}</b>
+        ${q.unit_title ? ` · ${escapeHtml(q.unit_title)}` : ''}
+        ${q.unit_page_start ? ` · P.${q.unit_page_start}${q.unit_page_end ? '-' + q.unit_page_end : ''}` : ''}
+        ${q.unit_confidence != null ? ` <span style="color:#64748B">(词汇匹配 ${(q.unit_confidence*100).toFixed(0)}%)</span>` : ''}
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="addToLessonBasket('${escapeHtml(q.questionId)}')" style="background:#fff;border-color:#1E3A8A;color:#1E3A8A">
+        ＋ 加入巩固单
+      </button>
+    </div>` : `
+    <div class="practice-box" id="practiceBox" style="margin-top:12px;padding:10px 14px;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:8px;font-size:12px;color:#64748B">
+      📚 本题未挂载教材，无法定位单元（上传时选择教材后可自动匹配）
+    </div>`;
+
+  document.getElementById("slide").innerHTML = `
+    <div class="slide-head">
+      <div class="q-head" style="margin-bottom:16px;display:flex;align-items:center;gap:8px">
+        <span class="q-num" style="font-size:18px">第 ${escapeHtml(q.questionId)} 题</span>
+        <span class="tag tag-type">${typeName(q.type)}</span>
+        ${sourceTag(q.answerSource)}
+        <span style="flex:1"></span>
+        <button class="btn btn-ghost btn-sm" id="prevBtn2" ${cur===0?'disabled':''}>← 上一题</button>
+        <span id="pageInfo2" style="color:var(--muted);font-size:12px">${cur+1}/${reviewData.questions.length}</span>
+        <button class="btn btn-primary btn-sm" id="nextBtn2" ${cur===reviewData.questions.length-1?'disabled':''}>下一题 →</button>
+      </div>
+      ${isInfoCard ? `<div class="slide-stem" style="color:var(--muted)">信息卡见左栏原文，参考答案汇总在下方。</div>` : `
+      <div class="slide-stem">${stemText ? stemHtml(stemText) : '<span style="color:var(--muted)">（本题题干待补，可参考左栏听力原文/对话）</span>'}</div>
+      ${imagesHtml}
+      ${openersHtml}
+      ${optCount ? `<ul class="slide-options ${isChoice ? 'clickable' : ''}">${optionsHtml}</ul>` : ''}`}
+    </div>
+    <div class="slide-body">
+      ${writingPanel}
+      <div class="reveal-box" id="answerZone">
+        ${dimHtml}
+        ${practiceHtml}
+        <div class="answer-box ${q.answerSource === 'ai' ? 'ai' : ''}">
+          ${isInfoCard ? `
+            <div class="ans-line"><strong>参考答案（共 ${infoCardAnswers.length} 空）：</strong></div>
+            <div class="ic-answer-list">
+              ${infoCardAnswers.map(a => `<div class="ic-ans-item ${a.cur ? 'cur' : ''}"><span class="ic-no">${a.no}</span><span class="ic-ans">${a.ans ? escapeHtml(a.ans) : "原卷未提供"}</span></div>`).join("")}
+            </div>` : `
+            <div class="ans-line"><strong>参考答案：</strong><span class="${ansLetterLike ? "ans-val" : "ans-text"}" style="${ansText ? "" : "color:var(--muted)"}">${ansText ? escapeHtml(ansText) : "原卷未提供答案"}</span></div>
+            ${evidence}`}
+        </div>
+        ${isInfoCard ? "" : manualAnswerHtml}
+        ${student}${analysis}${optionBox}${kps}${typeExtra}${typeExtra2}${typeExtra3}
+        ${(q.studentAnswer && q.errorCause) ? `<div class="analysis-box" style="background:#fef2f2"><strong>⚠ 错因分析：</strong>${escapeHtml(q.errorCause)}${q.errorAdvice ? ' | '+escapeHtml(q.errorAdvice) : ''}</div>` : ''}
+        ${(q.studentAnswer && q.variant) ? `<div class="analysis-box" style="background:#eff6ff"><strong>🔁 举一反三（变式题）：</strong><br>${escapeHtml(q.variant)}</div>` : ''}
+      </div>
+    </div>`;
+
+  // ---- 听力模块渲染入口 ----
+  // 当题目 module_id === 'listening' 或带 audio 字段时，把原来的选项块替换成 ListeningRender 的组件
+  if (window.ListeningRender && !isInfoCard && (q.module_id === 'listening' || (q.module_id && q.module_id.startsWith('listening')) || q.type === 'listening' || q.audio)) {
+    const slide = document.getElementById("slide");
+    // 在 slide 顶部（q-head 之后）插入听力组件容器
+    const listeningBox = document.createElement("div");
+    listeningBox.style.cssText = "margin: 0 0 10px 0;padding: 8px 10px;border:1px dashed #CBD5E1;border-radius:8px;background:#F8FAFC";
+    const listeningContainer = document.createElement("div");
+    listeningBox.appendChild(listeningContainer);
+    slide.insertBefore(listeningBox, slide.firstChild.nextSibling); // 插在 q-head 后面
+    try {
+      // examId 不传，让 listening.js 从 URL query / CUR 自行解析
+      ListeningRender.render(listeningContainer, q, { mode: 'review' });
+    } catch (e) {
+      listeningContainer.innerHTML = '<div style="color:#DC2626;font-size:12px">听力组件渲染异常：' + (e && e.message ? e.message : e) + '</div>';
+    }
+  }
+
+  // 选择题：点选项即判、立刻变色
+  if (isChoice) {
+    document.querySelectorAll(".slide-options li").forEach(li => {
+      li.onclick = () => checkOption(li, ansLetter, q.answer);
+    });
+  }
+  // 维度标签切换
+  document.querySelectorAll(".dim-tab").forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll(".dim-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      document.getElementById("dimContent").innerHTML = formatAnalysis(dims[+tab.dataset.i].val);
+    };
+  });
+
+  // 恢复状态
+  stage().classList.toggle("reveal-hidden", !answerRevealed);
+  if (isChoice && !answerRevealed) {
+    document.querySelectorAll(".slide-options li").forEach(li => li.classList.remove("chosen", "correct", "wrong"));
+  }
+
+  // 点击单词翻译 + 朗读；原文另支持依据句标记
+  WordClick.apply(box);
+  WordClick.apply(document.getElementById("slide"));
+  WordClick.close();
+  box.onclick = e => {
+    if (blurred) { toggleBlur(); return; }
+    const sent = e.target.closest(".passage-sentence");
+    if (!sent) return;
+
+    // 句子朗读模式：点哪句读哪句，**只读这一句**（不接着往下播）
+    if (speakSentMode) {
+      readSentence(+sent.dataset.i || 0, sent);
+      return;
+    }
+    // 非朗读模式下：听力题点原文任意一句，就从这句开始重听（老师可反复播放某一句）
+    if (hasTranscript) {
+      playFrom(+sent.dataset.i || 0);
+      toast("从这句开始重听，点「停止」可结束");
+      return;
+    }
+  };
+
+  const qc = reviewData.questions[cur];
+  document.getElementById("pageInfo").textContent =
+    `第 ${escapeHtml(qc.questionId)} 题 | ${typeName(qc.type)} | 共 ${reviewData.questions.length} 题`;
+  document.getElementById("prevBtn").disabled = cur === 0;
+  document.getElementById("nextBtn").disabled = cur === reviewData.questions.length - 1;
+  // 右上角新按钮（每次 render 都重建 DOM，所以事件要每次重绑）
+  const p2 = document.getElementById("prevBtn2");
+  const n2 = document.getElementById("nextBtn2");
+  if (p2) p2.onclick = () => { if (cur > 0) go(cur - 1); };
+  if (n2) n2.onclick = () => { if (cur < reviewData.questions.length - 1) go(cur + 1); };
+  highlightNav();
+  // 板块卡片跟着当前题高亮
+  const curParent = parentSection(qc);
+  document.querySelectorAll("#sectionBar .section-card").forEach(c => {
+    c.classList.toggle("on", c.dataset.sec === curParent);
+  });
+
+  // 翻题后复位页面与右栏滚动，保证新题题干选项回到顶部
+  window.scrollTo(0, 0);
+  const sl = document.getElementById("slide"); if (sl) sl.scrollTop = 0;
+}
+
+/* 点选项即时判题 */
+function checkOption(li, ansLetter, answer) {
+  if (answerRevealed) return;
+  const chosen = li.dataset.letter;
+  document.querySelectorAll(".slide-options li").forEach(x => x.classList.remove("chosen", "correct", "wrong"));
+  // 原卷未提供标准答案：只记录所选，不判对错、不标红/绿
+  if (!ansLetter) {
+    li.classList.add("chosen");
+    toast("本题原卷未提供标准答案");
+    return;
+  }
+  const correct = chosen === ansLetter;
+  li.classList.add(correct ? "correct" : "wrong");
+  if (!correct) {
+    const right = [...document.querySelectorAll(".slide-options li")].find(x => x.dataset.letter === ansLetter);
+    if (right) right.classList.add("correct");
+  }
+  const rightText = stripOptLabel((reviewData.questions[cur].options || [])
+    .find((_, i) => String.fromCharCode(65 + i) === ansLetter) || "");
+  toast(correct ? "✓ 回答正确" : `✗ 正确答案：${ansLetter}${rightText ? " " + rightText : ""}`);
+  setReveal(true);
+}
+
+/* 句子点击统一入口：由 wordclick 在单词 span 的 onclick 里回调。
+ * 单词 span 带 stopPropagation，点击不会冒泡到 box.onclick，
+ * 所以句子朗读模式下点单词的朗读动作必须在这里执行。
+ * （标记依据功能已移除，这里不再有高亮分支。） */
+window.onSentenceClick = function (sent) {
+  if (speakSentMode) {
+    const idx = +(sent && sent.dataset ? sent.dataset.i : 0) || 0;
+    readSentence(idx, sent);
+  }
+};
+
+function syncControls() {
+  const r = document.getElementById("revealBtn");
+  r.textContent = answerRevealed ? "🙈 隐藏答案" : "👁 显示答案";
+  r.classList.toggle("on", answerRevealed);
+  const b = document.getElementById("blurBtn");
+  b.textContent = blurred ? "👁 显示原文" : "📖 糊住原文";
+  b.classList.toggle("on", blurred);
+  document.getElementById("passageHint").textContent = speakSentMode ? "句子朗读模式：点哪句读哪句（只读该句）" : "点单词查译并朗读";
+}
+function setReveal(v) { answerRevealed = v; stage().classList.toggle("reveal-hidden", !v); syncControls(); }
+function toggleBlur() {
+  blurred = !blurred;
+  document.getElementById("passageBox").classList.toggle("blurred", blurred);
+  syncControls();
+}
+function setFs(i) {
+  fsIdx = Math.max(0, Math.min(FS.length - 1, i));
+  FS.forEach(c => stage().classList.remove(c));
+  stage().classList.add(FS[fsIdx]);
+  toast("字号：" + ["小", "中", "大", "超大"][fsIdx]);
+}
+
+/* 学情概览：按题型板块统计，仅列错题，不含正确率 */
+function renderReport() {
+  const qs = reviewData.questions;
+  const groups = {};
+  qs.forEach(q => {
+    const t = typeName(q.type);
+    if (!groups[t]) groups[t] = { total: 0, wrong: 0 };
+    groups[t].total++;
+    if (q.isCorrect === false) groups[t].wrong++;
+  });
+  const board = Object.entries(groups).map(([t, v]) => `
+    <div class="board-cell"><div class="bt">${t}</div><div class="bn">${v.total} <span style="font-size:12px;color:var(--muted)">题</span></div>
+    <div style="font-size:12px;color:var(--red)">待讲 ${v.wrong} 题</div></div>`).join("");
+  const wrongs = qs.map((q, i) => ({ q, i })).filter(x => x.q.isCorrect === false);
+  const chips = wrongs.length
+    ? wrongs.map(x => `<span class="wrong-chip" onclick="go(${x.i})">第${escapeHtml(x.q.questionId)}题</span>`).join("")
+    : '<span style="color:var(--muted);font-size:13px">暂无错题记录（录入学生答案后显示）</span>';
+  document.getElementById("reportPanel").innerHTML = `
+    <div class="card-title" style="margin-bottom:4px">📊 学情概览</div>
+    <div style="font-size:13px;color:var(--muted)">按题型板块统计 | 点击错题题号可直接跳转讲评</div>
+    <div class="board-grid">${board}</div>
+    <div style="font-size:13px;color:var(--muted);margin-top:10px">错题清单</div>
+    <div class="wrong-chips">${chips}</div>`;
+}
+
+/* ===== 板块导航：按题型分区，避免所有题目一次性平铺 ===== */
+
+// 讲评文本里带换行和【小标题】，直接 escapeHtml 会全部挤成一行。
+// 这里保留换行与结构，但仍然做 HTML 转义，避免注入。
+/* 把 analysis 拆成「思路点拨」正文与「选项解析」两段：
+ * 后端 build_analysis 会在末尾追加 "\n\n【选项解析】\n· …"，
+ * 这里把选项解析单独成块，思路点拨块只保留解题推理，避免混在一起。 */
+function splitAnalysis(text) {
+  const raw = String(text ?? "").trim();
+  const i = raw.indexOf("【选项解析】");
+  if (i < 0) return { thinking: raw, options: "" };
+  return {
+    thinking: raw.slice(0, i).trim(),
+    options: raw.slice(i).trim()
+  };
+}
+
+function formatAnalysis(text) {
+  const raw = String(text ?? "");
+  if (!raw) return "";
+  const lines = raw.split("\n");
+  return lines.map(line => {
+    const t = line.trim();
+    if (!t) return "";
+    // 【题目分析】这类小标题单独成行
+    if (/^【.+】$/.test(t)) return `<div class="ana-head">${escapeHtml(t)}</div>`;
+    // 长难句拆解条目：按 找主干 / 剔修饰 / 理功能 / 译文参考 分色高亮
+    if (/^[·•]\s*(找主干|剔修饰|理功能|译文参考)/.test(t)) {
+      const m = t.match(/^[·•]\s*(找主干|剔修饰|理功能|译文参考)[：:]\s*(.*)$/);
+      if (m) {
+        const label = m[1];
+        const cls = label === '找主干' ? 'ls-core' : label === '译文参考' ? 'ls-trans' :
+                    label === '理功能' ? 'ls-func' : 'ls-mod';
+        return `<div class="ls-row ${cls}"><span class="ls-label">${label}</span><span class="ls-body">${escapeHtml(m[2])}</span></div>`;
+      }
+    }
+    // "· word — 释义" 这类条目
+    if (/^[·•]\s*/.test(t)) return `<div class="ana-li">${escapeHtml(t)}</div>`;
+    return `<div>${escapeHtml(t)}</div>`;
+  }).join("");
+}
+
+/* 范文按**段落**渲染：解析层已经把 PDF 的物理折行重建成正常段落了，
+ * 这里按空行分段，每段一个 <p>，由浏览器自然折行。
+ * （之前是按行塞 <div>，断在半句话中间的短行会留出一大片空白，
+ *   看上去就像"字符之间好多空格"。） */
+function formatEssay(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return "";
+  return raw.split(/\n{2,}/).map(p => {
+    const t = p.replace(/\s*\n\s*/g, " ").trim();
+    return t ? `<p class="wp-essay-p">${escapeHtml(t)}</p>` : "";
+  }).join("");
+}
+
+// 写作题专项面板：题目分析 / 写作思路 / 高级词汇 / 句型句式 / 优秀范文
+function buildWritingPanel(q) {
+  const essay = unwrapDictStr(q.referenceEssay || "").trim();
+  const stem = String(q.stem || "");
+  const isCont = /续写|开头语/.test(stem) || !!q.writingKind && q.writingKind === "continuation";
+  // 写作要求里的词数要求
+  const wm = /(\d{2,3})\s*词/.exec(stem);
+  const wordReq = wm ? `约 ${wm[1]} 词` : "";
+
+  // 从解析里拆出【题目分析】【写作思路】两段，其余归入"写作素材"
+  let task = "", outline = "", material = "";
+  const ana = String(q.analysis || "");
+  const tIdx = ana.indexOf("【题目分析】");
+  const oIdx = ana.indexOf("【写作思路】");
+  const vIdx = ana.indexOf("【可用高级词汇】");
+  const pIdx = ana.indexOf("【可套用句型】");
+  if (tIdx >= 0) {
+    task = ana.slice(tIdx + 6, oIdx >= 0 ? oIdx : (vIdx >= 0 ? vIdx : ana.length)).trim();
+  }
+  if (oIdx >= 0) {
+    outline = ana.slice(oIdx + 6, vIdx >= 0 ? vIdx : (pIdx >= 0 ? pIdx : ana.length)).trim();
+  }
+  if (vIdx >= 0) {
+    material = ana.slice(vIdx + 8, pIdx >= 0 ? pIdx : ana.length).trim();
+  } else if (pIdx >= 0) {
+    material = ana.slice(pIdx + 6, ana.length).trim();
+  }
+
+  const title = isCont ? "📖 读后续写" : "✍️ 应用文写作";
+  const sub = isCont
+    ? "根据所给材料与段落开头语，续写两段，使之构成一篇完整的短文"
+    : "按题目要求完成一篇短文，要点齐全、格式正确";
+
+  return `
+    <div class="writing-panel">
+      <div class="wp-head">
+        <span class="wp-title">${title}</span>
+        ${wordReq ? `<span class="wp-chip">${escapeHtml(wordReq)}</span>` : ""}
+        <span class="wp-chip wp-chip-blue">${escapeHtml(sub)}</span>
+      </div>
+      ${task ? `<div class="wp-sec"><div class="wp-sec-t">🎯 题目分析</div><div class="wp-sec-b">${formatAnalysis(task)}</div></div>` : ""}
+      ${outline ? `<div class="wp-sec"><div class="wp-sec-t">🧭 写作思路</div><div class="wp-sec-b">${formatAnalysis(outline)}</div></div>` : ""}
+      ${material ? `<div class="wp-sec"><div class="wp-sec-t">💎 高级词汇 | 句型句式</div><div class="wp-sec-b">${formatAnalysis(material)}</div></div>` : ""}
+      ${essay ? `
+        <div class="wp-sec wp-essay">
+          <div class="wp-sec-t">📝 优秀范文（参考答案）</div>
+          <div class="wp-sec-b wp-essay-body">${formatEssay(essay)}</div>
+        </div>` : `
+        <div class="wp-sec wp-noessay">
+          <div class="wp-sec-t">📝 参考范文</div>
+          <div class="wp-sec-b">原卷未提供参考范文，讲评时可让学生先写，再对照评分标准互评。</div>
+        </div>`}
+    </div>`;
+}
+
+// 选项文本去掉 "A. " 前缀
+function stripOptLabel(o) {
+  return String(o ?? "").replace(/^\s*[A-HTF]\s*[.．、)）]\s*/, "");
+}
+// 语篇开头的篇号标记："A\nLos Angeles is..." → "A"
+function passageLabel(p) {
+  const m = /^\s*([A-H])(?=\s|[.、．])/.exec(p || "");
+  return m ? m[1] : "";
+}
+function typeIcon(t) {
+  return {
+    listening: "🎧", reading: "📖", seven_choose_five: "🧩", cloze: "✏️",
+    fill: "🔤", writing: "📄", translation: "🌐", choice: "🔘"
+  }[t] || "📌";
+}
+// 按大板块 + 子板块把题目分成连续块（阅读理解还会再按语篇分篇）
+function buildBlocks() {
+  const qs = reviewData.questions || [];
+  const blocks = [];
+  qs.forEach((q, i) => {
+    const parent = parentSection(q);
+    const sub = subSection(q);
+    // 阅读理解类（type=reading）同一子板块内再按 passage 细分
+    const isReading = q.type === "reading" || sub.includes("阅读");
+    const subKey = isReading ? sub + "|" + (q.passage || "").slice(0, 160) : sub;
+    const key = parent + "||" + subKey;
+    const last = blocks[blocks.length - 1];
+    if (last && last.key === key) last.items.push(i);
+    else blocks.push({ key: key, parent: parent, sub: sub, type: q.type, items: [i] });
+  });
+  return blocks;
+}
+// 板块卡片：一眼看到卷面分几大块、每块多少题（听力 A–D 合并为「听力应用」）
+function renderSections() {
+  const qs = reviewData.questions || [];
+  const groups = [];
+  qs.forEach((q, i) => {
+    const pn = parentSection(q);
+    const last = groups[groups.length - 1];
+    if (last && last.parent === pn) last.items.push(i);
+    else groups.push({ parent: pn, type: q.type, items: [i] });
+  });
+  const curParent = qs[cur] ? parentSection(qs[cur]) : "";
+  document.getElementById("sectionBar").innerHTML = groups.map((g, idx) => {
+    const first = qs[g.items[0]], last = qs[g.items[g.items.length - 1]];
+    const label = parentLabel(g.parent, idx);
+    return `<div class="section-card ${g.parent === curParent ? "on" : ""}" data-sec="${g.parent}"
+      onclick="jumpToSection(${g.items[0]})" title="跳到${escapeHtml(label)}板块第一题">
+      <div class="sc-name">${typeIcon(g.type)} ${escapeHtml(label)}</div>
+      <div class="sc-meta">${g.items.length} 题 | 第 ${escapeHtml(first.questionId)}–${escapeHtml(last.questionId)} 题</div>
+    </div>`;
+  }).join("");
+}
+function jumpToSection(idx) { go(idx); }
+
+// 题号导航：按板块分区，阅读理解再按 A/B/C/D 篇细分
+function renderDots() {
+  const qs = reviewData.questions || [];
+  const blocks = buildBlocks();
+  // 把同一大板块的连续子块归到一起（听力四部分、阅读多篇）
+  const sections = [];
+  blocks.forEach(b => {
+    const last = sections[sections.length - 1];
+    if (last && last.parent === b.parent) last.subs.push(b);
+    else sections.push({ parent: b.parent, type: b.type, subs: [b] });
+  });
+  document.getElementById("dots").innerHTML = sections.map((s, idx) => {
+    const all = s.subs.flatMap(x => x.items);
+    const firstQ = qs[all[0]], lastQ = qs[all[all.length - 1]];
+    const subs = s.subs.map(b => {
+      const pl = s.type === "reading" ? passageLabel(qs[b.items[0]].passage) : "";
+      const bFirst = qs[b.items[0]], bLast = qs[b.items[b.items.length - 1]];
+      const label = pl ? `${pl} 篇` : b.sub;
+      return `<div class="nav-sub">
+          ${label ? `<span class="nav-sub-name">${escapeHtml(label)}</span>` : ""}
+          <span class="nav-sub-range">第 ${escapeHtml(bFirst.questionId)}–${escapeHtml(bLast.questionId)} 题</span>
+          <span class="nav-group-items">
+            ${b.items.map(i => `<button class="btn btn-sm nav-num" data-i="${i}" onclick="go(${i})">${escapeHtml(qs[i].questionId)}</button>`).join("")}
+          </span>
+        </div>`;
+    }).join("");
+    return `
+    <div class="nav-group">
+      <div class="nav-group-head" onclick="go(${all[0]})" title="点击跳到本板块第一题">
+        <span class="nav-group-name">${typeIcon(s.type)} ${escapeHtml(parentLabel(s.parent, idx))}</span>
+        <span class="nav-group-count">${all.length} 题</span>
+        <span class="nav-group-range">${escapeHtml(firstQ.questionId)}–${escapeHtml(lastQ.questionId)}</span>
+      </div>
+      ${subs}
+    </div>`;
+  }).join("");
+  highlightNav();
+}
+
+// 同步高亮当前题所在的小按钮
+function highlightNav() {
+  document.querySelectorAll("#dots .nav-num").forEach(b => {
+    b.classList.toggle("on", +b.dataset.i === cur);
+  });
+}
+function go(i) { cur = i; renderSlide(); }
+
+document.getElementById("revealBtn").onclick = () => setReveal(!answerRevealed);
+document.getElementById("blurBtn").onclick = toggleBlur;
+document.getElementById("fsMinus").onclick = () => setFs(fsIdx - 1);
+document.getElementById("fsPlus").onclick = () => setFs(fsIdx + 1);
+document.getElementById("fullBtn").onclick = () => {
+  if (!document.fullscreenElement) stage().requestFullscreen && stage().requestFullscreen();
+  else document.exitFullscreen && document.exitFullscreen();
+};
+document.getElementById("reportBtn").onclick = () => {
+  const p = document.getElementById("reportPanel");
+  p.style.display = p.style.display === "none" ? "block" : "none";
+  document.getElementById("reportBtn").classList.toggle("on", p.style.display === "block");
+};
+
+/* 左右栏拖拽调宽：拖动中间分隔条，按比例收窄/放大两侧，比例存入本地 */
+(function initResizer() {
+  const resizer = document.getElementById("resizer");
+  if (!resizer) return;
+  const saved = parseFloat(localStorage.getItem("reviewLeftCol") || "");
+  if (saved >= 28 && saved <= 72) stage().style.setProperty("--left-col", saved + "%");
+  let dragging = false;
+  const onDown = (e) => {
+    dragging = true;
+    resizer.classList.add("dragging");
+    document.body.style.cursor = "col-resize";
+    e.preventDefault();
+  };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const r = stage().getBoundingClientRect();
+    let pct = (e.clientX - r.left) / r.width * 100;
+    pct = Math.max(28, Math.min(72, pct));
+    stage().style.setProperty("--left-col", pct + "%");
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    resizer.classList.remove("dragging");
+    document.body.style.cursor = "";
+    const cur = parseFloat(stage().style.getPropertyValue("--left-col"));
+    if (cur >= 28 && cur <= 72) localStorage.setItem("reviewLeftCol", String(cur));
+  };
+  resizer.addEventListener("mousedown", onDown);
+  window.addEventListener("mousemove", onMove);
+  window.addEventListener("mouseup", onUp);
+})();
+
+/* 答题卡：一页打印/另存 PDF */
+function renderPrintCard() {
+  if (!reviewData) return;
+  const rows = reviewData.questions.map((q, i) => {
+    const mark = q.isCorrect === true ? "✓" : q.isCorrect === false ? "✗" : "—";
+    const color = q.isCorrect === true ? "var(--green)" : q.isCorrect === false ? "var(--red)" : "var(--muted)";
+    return `<tr>
+      <td>${escapeHtml(q.questionId)}</td>
+      <td>${typeName(q.type)}</td>
+      <td>${escapeHtml(q.studentAnswer || "—")}</td>
+      <td>${escapeHtml(q.answer || "—")}</td>
+      <td style="color:${color};font-weight:700">${mark}</td>
+      <td>${escapeHtml(q.errorCause || "")}</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("printCardPanel").innerHTML = `
+    <div class="card-title" style="margin-bottom:4px">🖨 答题卡 | ${escapeHtml(reviewData.examName)}</div>
+    <div class="print-tip">点击「打印 / 另存为 PDF」可交班级或投屏复盘；未录入学生答案的题目标记为「—」。</div>
+    <button class="btn btn-primary btn-sm" onclick="window.print()" style="margin-bottom:12px">打印 / 另存 PDF</button>
+    <table class="answer-card-table">
+      <thead><tr><th>题号</th><th>题型</th><th>学生作答</th><th>参考答案</th><th>判定</th><th>错因</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+document.getElementById("printCardBtn").onclick = () => {
+  const p = document.getElementById("printCardPanel");
+  const show = p.style.display !== "block";
+  p.style.display = show ? "block" : "none";
+  document.getElementById("printCardBtn").classList.toggle("on", show);
+  if (show) renderPrintCard();
+};
+
+/* 长难句精讲：汇总全卷 AI/人工生成的长难句 */
+function renderLongPanel() {
+  if (!reviewData) return;
+  const items = reviewData.questions.filter(q => q.longSentence && String(q.longSentence).trim());
+  document.getElementById("longPanel").innerHTML = `
+    <div class="card-title" style="margin-bottom:4px">🧩 长难句精讲（${items.length} 题）</div>
+    <div class="print-tip">先找主干，再识别从句与修饰成分，最后结合语境翻译。</div>` +
+    (items.length ? items.map(q => `<div style="border-top:1px solid var(--border);padding:12px 0">
+      <div style="font-weight:600;color:var(--primary);cursor:pointer" onclick="go(${reviewData.questions.indexOf(q)})">第 ${escapeHtml(q.questionId)} 题 | ${typeName(q.type)}</div>
+      <div style="font-size:14px;line-height:1.8;margin-top:6px">${escapeHtml(q.longSentence)}</div>
+    </div>`).join("") : '<div class="empty">暂无长难句，配置 AI 或人工校正后会在此汇总</div>');
+}
+
+/* ===== 分层筛选（指令 3 | 讲评页只讲某层） ===== */
+function applyLevelFilter(lvl) {
+  if (!reviewData) return;
+  levelFilter = lvl;
+  const qs = reviewData.questions;
+  if (lvl === 0) {
+    filteredIndices = null;
+  } else {
+    filteredIndices = qs
+      .map((q, i) => ({ q, i }))
+      .filter(x => (x.q.difficulty || 1) === lvl)
+      .map(x => x.i);
+    if (filteredIndices.length === 0) {
+      toast(`本卷没有${({1:'基础',2:'提高',3:'拔尖'}[lvl])}题，已关闭筛选`);
+      levelFilter = 0; filteredIndices = null;
+    }
+  }
+  // 更新导航区显示当前筛选
+  const counts = { 1: 0, 2: 0, 3: 0 };
+  qs.forEach(q => counts[q.difficulty || 1]++);
+  const btn = document.getElementById("section-filter-level");
+  if (lvl > 0) {
+    btn.textContent = `🗂 只讲 ${({1:'基础',2:'提高',3:'拔尖'}[lvl])} (${filteredIndices.length})`;
+    btn.classList.add("on");
+  } else {
+    btn.textContent = "🗂 分层";
+    btn.classList.remove("on");
+  }
+  // 回到该层第一题
+  cur = filteredIndices ? filteredIndices[0] : 0;
+  renderSlide();  // 重新渲染（刷新导航区）
+}
+
+document.getElementById("section-filter-level").onclick = () => {
+  // 循环切换：全部 → 基础 → 提高 → 拔尖 → 全部
+  const next = (levelFilter + 1) % 4;
+  applyLevelFilter(next);
+};
+
+/* 分层版 go：接受全局 idx 或 层内序号 */
+function goFiltered(idx) {
+  if (filteredIndices) {
+    if (idx >= 0 && idx < filteredIndices.length) {
+      cur = filteredIndices[idx];
+      renderSlide();
+    }
+  } else {
+    if (idx >= 0 && idx < reviewData.questions.length) {
+      cur = idx;
+      renderSlide();
+    }
+  }
+}
+
+document.getElementById("longBtn").onclick = () => {
+  const p = document.getElementById("longPanel");
+  const show = p.style.display !== "block";
+  p.style.display = show ? "block" : "none";
+  document.getElementById("longBtn").classList.toggle("on", show);
+  if (show) renderLongPanel();
+};
+
+/* 分层过滤集内的前后翻页 */
+function _filterPos() {
+  return filteredIndices ? filteredIndices.indexOf(cur) : -1;
+}
+function prevFiltered() {
+  if (filteredIndices) {
+    const p = _filterPos();
+    if (p > 0) go(filteredIndices[p - 1]);
+  } else if (cur > 0) go(cur - 1);
+}
+function nextFiltered() {
+  if (filteredIndices) {
+    const p = _filterPos();
+    if (p >= 0 && p < filteredIndices.length - 1) go(filteredIndices[p + 1]);
+  } else if (cur < reviewData.questions.length - 1) go(cur + 1);
+}
+
+document.getElementById("prevBtn").onclick = () => prevFiltered();
+document.getElementById("nextBtn").onclick = () => nextFiltered();
+// 选项点击委托：容器级常驻监听，不依赖每次渲染逐元素赋值，避免绑定丢失导致点不动
+// 只响应带 clickable 的选择题组；听力图片选项、七选五选项池不可点
+document.getElementById("slide").addEventListener("click", e => {
+  const li = e.target.closest(".slide-options.clickable li");
+  if (!li || !reviewData) return;
+  const q = reviewData.questions[cur];
+  if (!q) return;
+  const ansLetter = (q.answer || "").trim().charAt(0).toUpperCase();
+  checkOption(li, ansLetter, q.answer);
+});
+document.addEventListener("keydown", e => {
+  if (!reviewData) return;
+  // 输入框/文本域/可编辑元素聚焦时不触发快捷键，避免打字被翻题/朗读劫持
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  // 讲评常用快捷键（指令 2.5）
+  if (e.key === "ArrowLeft") { e.preventDefault(); prevFiltered(); }
+  if (e.key === "ArrowRight") { e.preventDefault(); nextFiltered(); }
+  if (e.key === " ") { e.preventDefault(); document.getElementById("speakSentBtn")?.click(); }
+  if (e.key.toLowerCase() === "b") { document.getElementById("drawBtn")?.click(); }
+  if (e.key.toLowerCase() === "a") { document.getElementById("revealBtn")?.click(); }
+  if (e.key.toLowerCase() === "f") { document.getElementById("fullBtn")?.click(); }
+  if (e.key === "Escape") { document.exitFullscreen && document.exitFullscreen(); }
+});
+
+/* 退出讲评：返回首页；离线版没有首页则关闭/提示 */
+function exitReview() {
+  if (window.OFFLINE_REVIEW) {
+    window.close ? (window.close(), setTimeout(() => toast("请手动关闭此标签页"), 300)) : toast("可直接关闭此页面");
+  } else {
+    location.href = window.withShareCode("/");
+  }
+}
+document.getElementById("exitBtn").onclick = exitReview;
+document.getElementById("floatExit").onclick = exitReview;
+document.getElementById("floatExitFull").onclick = () => document.exitFullscreen && document.exitFullscreen();
+
+/* 导出离线单文件 HTML */
+const _exportBtn = document.getElementById("exportBtn");
+if (_exportBtn) _exportBtn.onclick = async () => {
+  const id = document.getElementById("examSelect").value;
+  if (!id) { toast("请先选择试卷"); return; }
+  toast("正在生成离线课件...");
+  try {
+    const res = await fetch("/api/exam/" + id + "/export");
+    if (!res.ok) throw new Error("导出失败");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (reviewData.examName || "讲评课件") + "_离线版.html";
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(a.href);
+    toast("已导出，可断网双击打开");
+  } catch (e) { toast("导出失败: " + e.message); }
+};
+// 离线版隐藏导出按钮（本身已是离线文件）
+if (window.OFFLINE_REVIEW && _exportBtn) _exportBtn.style.display = "none";
+
+/* 全屏时显示悬浮控制条 */
+document.addEventListener("fullscreenchange", () => {
+  const fc = document.getElementById("floatControls");
+  fc.style.display = document.fullscreenElement ? "flex" : "none";
+});
+
+/* ===== 句子朗读模式 ===== */
+/* 这是一个开关：开启后点击原文任一句子只朗读那一句；
+   关闭时点击单词给释义（单词点击在 wordclick.js 里按此模式分流）。 */
+document.getElementById("speakSentBtn").onclick = function(){
+  speakSentMode = !speakSentMode;
+  this.classList.toggle("on", speakSentMode);
+  WordClick.setSpeakSentMode(speakSentMode);
+  stage().classList.toggle("speak-sent-mode", speakSentMode);
+  if (speakSentMode) {
+    toast("句子朗读已开启：点击原文任一句子只朗读该句");
+  } else {
+    toast("已关闭句子朗读：点击单词显示释义");
+  }
+  const hint = document.getElementById("passageHint");
+  if (hint) {
+    hint.textContent = speakSentMode
+      ? "句子朗读模式：点哪句读哪句（只读该句）"
+      : "点单词查译并朗读";
+  }
+};
+
+/* ===== 全卷速查 ===== */
+document.getElementById("overviewBtn").onclick = async function(){
+  const p = document.getElementById("overviewPanel");
+  if (p.style.display === "block") { p.style.display = "none"; this.classList.remove("on"); return; }
+  this.classList.add("on");
+  p.style.display = "block";
+  p.innerHTML = '<div class="empty">加载中...</div>';
+  const qs = reviewData.questions;
+  p.innerHTML = `<div class="card-title" style="margin-bottom:4px">📑 全卷速查（共 ${qs.length} 题）</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:14px">一页查看所有题目、答案与解析 | 点击题号跳转讲评</div>` +
+    qs.map((q, i) => {
+      const ans = q.answer || "—";
+      const opts = (q.options || []).map(o => `<div style="font-size:13px;color:var(--muted)">${escapeHtml(o)}</div>`).join("");
+      return `<div style="border-top:1px solid var(--border);padding:12px 0">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">
+          <span class="q-num" onclick="go(${i})" style="cursor:pointer;color:var(--primary)">第${escapeHtml(q.questionId)}题</span>
+          <span class="tag tag-type">${typeName(q.type)}</span>${sourceTag(q.answerSource)}
+        </div>
+        <div style="font-size:14px">${stemHtml(q.stem)}</div>${opts}
+        <div style="margin-top:6px;font-size:14px;color:var(--green)"><b>答案：</b>${escapeHtml(ans)}</div>
+        ${q.analysis ? `<div style="font-size:13px;color:var(--muted)">解析：${escapeHtml(q.analysis)}</div>` : ''}
+        ${q.variant ? `<div style="font-size:13px;color:var(--blue)">变式：${escapeHtml(q.variant)}</div>` : ''}
+      </div>`;
+    }).join("");
+};
+
+/* ===== 生词本 ===== */
+async function showVocab(){
+  const p = document.getElementById("vocabPanel");
+  p.style.display = "block";
+  document.getElementById("vocabBtn").classList.add("on");
+  let v;
+  if (window.OFFLINE_REVIEW) {
+    v = { words: JSON.parse(localStorage.getItem("offlineVocab") || "{}") };
+  } else {
+    v = await api("/api/vocab");
+  }
+  const entries = Object.entries(v.words || {});
+  p.innerHTML = `<div class="card-title" style="margin-bottom:4px">📕 生词本（${entries.length} 词）</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:12px">只有点击单词卡片里的「⭐ 收藏」才会加入这里；系统不会自动添加</div>` +
+    (entries.length ? entries.map(([w, d]) => `<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">
+      <div style="flex:1"><b style="font-size:15px">${escapeHtml(w)}</b> <span style="color:var(--muted);font-size:12px">${escapeHtml(d.phonetic||'')}</span>
+      <div style="color:var(--green);font-size:14px">${escapeHtml(d.meaning||'')}</div>
+      ${(d.phrases||[]).length ? `<div style="font-size:12px;color:var(--blue);margin-top:3px">${d.phrases.map(x=>escapeHtml(x)).join(' | ')}</div>`:''}</div>
+      <button class="btn btn-ghost btn-sm" onclick="removeVocab('${escapeHtml(w).replace(/'/g,"")}')">删除</button>
+    </div>`).join("") : '<div class="empty">还没有收藏单词，讲评时点击单词卡片里的「⭐ 收藏」即可添加</div>');
+}
+document.getElementById("vocabBtn").onclick = showVocab;
+async function removeVocab(w){
+  if (window.OFFLINE_REVIEW) {
+    let fav = JSON.parse(localStorage.getItem("offlineVocab") || "{}");
+    delete fav[w]; localStorage.setItem("offlineVocab", JSON.stringify(fav)); showVocab();
+  } else {
+    await api("/api/vocab/" + encodeURIComponent(w), {method:"DELETE"}); showVocab();
+  }
+}
+
+/* ===== 巩固单 ===== */
+async function showBasket(){
+  const p = document.getElementById("basketPanel");
+  p.style.display = "block";
+  document.getElementById("basketBtn").classList.add("on");
+  if (window.OFFLINE_REVIEW) { p.innerHTML = '<div class="empty">离线版暂不支持巩固单</div>'; return; }
+  let basket;
+  try { basket = await api("/api/lesson-basket/" + reviewData.examId); }
+  catch (e) { p.innerHTML = '<div class="empty">巩固单加载失败：' + escapeHtml(e.message) + '</div>'; return; }
+  const items = basket.items || [];
+  const qmap = {};
+  (reviewData.questions || []).forEach(q => qmap[String(q.questionId)] = q);
+  const exportUrl = "/api/lesson-basket/" + reviewData.examId + "/export";
+  const rows = items.map(it => {
+    const q = qmap[String(it.question_id)];
+    const stem = q ? escapeHtml(q.stem || "") : "题目已不存在";
+    const ans = q ? escapeHtml(q.answer || "—") : "—";
+    return `<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">
+      <div style="flex:1"><b style="font-size:14px">第 ${escapeHtml(String(it.question_id))} 题</b>
+        <div style="color:#334155;font-size:13px;margin-top:2px">${stem}</div>
+        <div style="color:var(--green);font-size:13px;margin-top:2px">答案：${ans}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="removeBasketItem('${escapeHtml(String(it.question_id))}')">移除</button>
+    </div>`;
+  }).join("");
+  p.innerHTML = `<div class="card-title" style="margin-bottom:4px">📋 巩固单（${items.length} 题）</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:12px">讲课后可导出成答案收起的练习单，离线可打开</div>` +
+    (items.length ? rows + `<div style="margin-top:12px">
+      <a class="btn btn-primary btn-sm" href="${exportUrl}" target="_blank">📄 导出巩固单（HTML）</a>
+    </div>` : '<div class="empty">巩固单还是空的，在题目卡片里点「＋ 加入巩固单」</div>');
+}
+document.getElementById("basketBtn").onclick = showBasket;
+async function removeBasketItem(qid){
+  if (window.OFFLINE_REVIEW) return;
+  await api("/api/lesson-basket/" + reviewData.examId + "/item/" + encodeURIComponent(qid), {method:"DELETE"});
+  showBasket();
+}
+// 离线版隐藏生词本之外的联网面板按钮由各按钮内部处理
+
+/* ===== 卷面圈画（Canvas） ===== */
+let drawMode = false, drawing = false, drawColor = "#dc2626", erasing = false, ctx = null;
+const canvas = document.getElementById("drawCanvas");
+const wrap = document.getElementById("passageWrap");
+function initCanvas(){
+  const rect = wrap.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  canvas.style.width = rect.width + "px"; canvas.style.height = rect.height + "px";
+  ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+  ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round";
+}
+function canvasPos(e){
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left), y: (e.clientY - r.top) };
+}
+canvas.addEventListener("pointerdown", e => {
+  if (!drawMode) return;
+  drawing = true; const p = canvasPos(e);
+  ctx.beginPath(); ctx.moveTo(p.x, p.y);
+  ctx.strokeStyle = erasing ? "#ffffff" : drawColor;
+  ctx.lineWidth = erasing ? 18 : 3;
+});
+canvas.addEventListener("pointermove", e => {
+  if (!drawing) return;
+  const p = canvasPos(e); ctx.lineTo(p.x, p.y); ctx.stroke();
+});
+window.addEventListener("pointerup", () => drawing = false);
+document.getElementById("drawBtn").onclick = function(){
+  drawMode = !drawMode;
+  this.classList.toggle("on", drawMode);
+  document.getElementById("drawToolbar").style.display = drawMode ? "flex" : "none";
+  canvas.style.display = drawMode ? "block" : "none";
+  canvas.style.pointerEvents = drawMode ? "auto" : "none";
+  if (drawMode) { initCanvas(); toast("圈画模式：在原文上直接书写"); }
+};
+document.querySelectorAll(".draw-color").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll(".draw-color").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); drawColor = b.dataset.c; erasing = false;
+    document.getElementById("eraserBtn").classList.remove("on");
+  };
+});
+document.querySelector('.draw-color[data-c="#dc2626"]').classList.add("active");
+document.getElementById("eraserBtn").onclick = function(){ erasing = !erasing; this.classList.toggle("on", erasing); };
+document.getElementById("clearDrawBtn").onclick = () => { if(ctx) ctx.clearRect(0,0,canvas.width,canvas.height); };
+document.getElementById("saveDrawBtn").onclick = () => {
+  // 合并原文背景 + 圈画为一张图
+  const wrap2 = document.getElementById("passageWrap");
+  const r = wrap2.getBoundingClientRect();
+  const c = document.createElement("canvas");
+  const dpr = window.devicePixelRatio || 1;
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  const cx = c.getContext("2d"); cx.scale(dpr, dpr);
+  cx.fillStyle = "#fff"; cx.fillRect(0, 0, r.width, r.height);
+  cx.drawImage(canvas, 0, 0, r.width, r.height);
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/png");
+  a.download = "原文圈画_" + (reviewData ? reviewData.examName : "讲评") + ".png";
+  a.click(); toast("圈画已存为图片");
+};
+document.getElementById("closeDrawBtn").onclick = () => document.getElementById("drawBtn").click();
+
+/* ===== PPT / PDF 导出 ===== */
+function downloadFile(url, filename){
+  fetch(url).then(r => { if(!r.ok) throw new Error("导出失败"); return r.blob(); })
+    .then(blob => { const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename; document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href); toast("已导出"); })
+    .catch(e => toast("导出失败: "+e.message));
+}
+const _pptx = document.getElementById("exportPptBtn");
+if (_pptx) _pptx.onclick = function(){
+  const id = document.getElementById("examSelect").value;
+  if(!id){toast("请先选择试卷");return;}
+  downloadFile("/api/exam/"+id+"/export/doc?fmt=pptx", (reviewData.examName||"讲评")+"_课件.pptx");
+};
+const _pdf = document.getElementById("exportPdfBtn");
+if (_pdf) _pdf.onclick = function(){
+  const id = document.getElementById("examSelect").value;
+  if(!id){toast("请先选择试卷");return;}
+  downloadFile("/api/exam/"+id+"/export/doc?fmt=pdf", (reviewData.examName||"讲评")+"_讲义.pdf");
+};
+
+// 离线版隐藏需要联网的按钮
+if (window.OFFLINE_REVIEW) {
+  ["exportPptBtn","exportPdfBtn"].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = "none"; });
+}
+
+/* 音色表是异步加载的：首次 getVoices() 往往返回空数组，
+ * 真正可用要等 voiceschanged 事件。提前挂上，来了就重新挑最好的音色。 */
+if ("speechSynthesis" in window) {
+  const refreshVoice = () => {
+    const v = pickBestVoice();
+    if (v) audioPlayer.voice = v;
+  };
+  window.speechSynthesis.onvoiceschanged = refreshVoice;
+  refreshVoice();
+}
+
+loadExamList();
+async function logoutAndReturn(e) {
+  e.preventDefault();
+  try { await fetch('/api/teacher/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
+  try { await fetch('/api/student/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
+  location.href = '/login.html';
+}
+
+// ---- 加入巩固单 ----
+async function addToLessonBasket(qid) {
+  if (!reviewData || !reviewData.examId) { toast("未加载试卷"); return; }
+  const q = (reviewData.questions || []).find(x => String(x.questionId) === String(qid));
+  if (!q) { toast("题目不存在"); return; }
+  try {
+    const d = await api("/api/lesson-basket/" + reviewData.examId + "/add", {
+      method: "POST", body: JSON.stringify({
+        question_id: String(qid),
+        unit_no: q.unit_no,
+        difficulty: q.difficulty,
+        reason: (q.studentAnswer && q.isCorrect === false) ? "错题" : "",
+      })
+    });
+    toast("已加入巩固单（共 " + (d.count || 0) + " 题）");
+  } catch (e) {
+    toast("加入失败：" + e.message);
+  }
+}
+
+// ---- 无标准答案题：就地补写答案并入库 ----
+async function saveManualAnswer() {
+  if (!reviewData || !reviewData.examId) { toast("未加载试卷"); return; }
+  const q = reviewData.questions[cur];
+  if (!q) return;
+  const input = document.getElementById("manualAnsInput");
+  const val = (input && input.value || "").trim();
+  if (!val) { toast("请先填写参考答案"); return; }
+  try {
+    await api("/api/exam/" + reviewData.examId + "/answer", {
+      method: "POST", body: JSON.stringify({ questionId: q.questionId, answer: val }),
+    });
+    q.answer = val;
+    q.answerSource = "manual";
+    q.confidence = "high";
+    toast("答案已保存");
+    renderSlide();
+  } catch (e) {
+    toast("保存失败：" + e.message);
+  }
+}
+</script>
+</body>
+</html>

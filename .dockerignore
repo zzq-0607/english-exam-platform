@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+data/tts_cache/
+data/word_cache.json
+uploads/
+shots/
+_backend.log*
+e2e_*.py
+test_*.py
+debug_parse.py
+mock_ai_server.py
+.git/

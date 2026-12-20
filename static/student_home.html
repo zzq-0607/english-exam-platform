@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>学生首页 英语试卷讲评系统</title>
+<link rel="icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/style.css">
+<style>
+  :root{
+    --ink-900:#0B1B33; --ink-800:#13294B; --brand:#1E3A8A; --brand2:#2563EB;
+    --gold:#C9A227; --bg:#F5F7FB; --line:#E6ECF3; --muted:#64748B;
+  }
+  body{font-family:var(--font-family);background:var(--bg);margin:0}
+  .nav{background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);
+    padding:var(--sp-14) var(--sp-64);display:flex;align-items:center;gap:var(--sp-32);position:sticky;top:0;z-index:100}
+  .nav .logo{display:flex;align-items:center;gap:10px;font-size:var(--fs-18);font-weight:700;color:var(--ink-900)}
+  .brand-mark{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
+    font-size:17px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));
+    box-shadow:0 4px 12px rgba(30,58,138,.28)}
+  .nav .nav-links{display:flex;gap:var(--sp-24);flex:1}
+  .nav a{text-decoration:none;color:var(--muted);font-size:var(--fs-14);font-weight:500;padding:6px 0;border-bottom:2px solid transparent}
+  .nav a.on{color:var(--brand);border-color:var(--brand);font-weight:600}
+  .nav .logout{margin-left:auto;color:var(--danger)}
+
+  .hero-band{background:linear-gradient(135deg,#0B1B33 0%,#13294B 52%,#1E3A8A 100%);position:relative;overflow:hidden}
+  .hero-band::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(560px 300px at 82% 14%,rgba(56,189,248,.20),transparent 60%)}
+  .hero{max-width:720px;margin:0 auto;padding:96px 24px 88px;text-align:center;position:relative;z-index:1}
+  .hero h1{font-size:var(--fs-32);color:#fff;margin-bottom:var(--sp-16);font-weight:700;letter-spacing:.01em}
+  .hero p{font-size:var(--fs-15);color:rgba(255,255,255,.72);margin:0 auto var(--sp-32)}
+  .hero .btn{background:linear-gradient(135deg,var(--gold) 0%,#E0B94A 100%);color:#1A1300;border:none;
+    padding:13px 32px;border-radius:12px;font-size:var(--fs-15);font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;
+    box-shadow:0 8px 22px rgba(201,162,39,.30);transition:.18s}
+  .hero .btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(201,162,39,.38)}
+  .features{max-width:880px;margin:44px auto 0;padding:0 24px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .fcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px 22px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+  .fcard .n{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;
+    color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));margin-bottom:14px}
+  .fcard h3{font-size:var(--fs-15);color:var(--ink-800);margin:0 0 6px;font-weight:600}
+  .fcard p{font-size:var(--fs-13);color:var(--muted);margin:0;line-height:1.6}
+  @media(max-width:900px){.nav{padding:var(--sp-14) var(--sp-24);gap:var(--sp-12)}.nav .nav-links{gap:var(--sp-12)}.features{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="logo"><span class="brand-mark">英</span>英语试卷讲评系统</div>
+    <div class="nav-links">
+      <a href="/student/home" class="on">我的首页</a>
+      <a href="/student.html">我的试卷</a>
+      <a href="#" onclick="alert('生词本功能建设中');return false">生词本</a>
+    </div>
+    <a href="#" onclick="logoutAndReturn(event)" class="logout">退出</a>
+  </nav>
+
+  <div class="hero-band">
+  <div class="hero">
+    <h1>等你老师发卷子</h1>
+    <p>登录后会在这里看到老师布置的试卷，随时开始答题。</p>
+    <a href="/student.html" class="btn">查看我的试卷</a>
+  </div>
+  </div>
+
+  <section class="features">
+    <div class="fcard">
+      <div class="n">1</div>
+      <h3>等老师发卷</h3>
+      <p>老师布置试卷后，会直接出现在「我的试卷」里，不用自己找。</p>
+    </div>
+    <div class="fcard">
+      <div class="n">2</div>
+      <h3>开始作答</h3>
+      <p>点开试卷，按题目选择或填写答案，拿不准的题可以先跳过。</p>
+    </div>
+    <div class="fcard">
+      <div class="n">3</div>
+      <h3>提交看解析</h3>
+      <p>交卷后查看对错、依据句和讲解，错题哪没弄懂一眼就清楚。</p>
+    </div>
+  </section>
+
+<script>
+function logoutAndReturn(e){e.preventDefault();fetch('/api/student/logout',{method:'POST',credentials:'same-origin'}).finally(()=>location.href='/login.html')}
+</script>
+</body>
+</html>

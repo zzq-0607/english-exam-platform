@@ -1,0 +1,15 @@
+{
+  "access": {
+    "enabled": false,
+    "code": "class2026"
+  },
+  "site": {
+    "name": "英语试卷讲评系统",
+    "subtitle": "一套卷子，一堂课 · 广东小学初中教材同步",
+    "tagline": "上传一份试卷，十分钟生成一堂能直接投屏讲的讲评课。",
+    "audience": "给英语老师备课和上课用，学生端是配套的作答与订正。",
+    "stage": "小学初中",
+    "region": "广东"
+  },
+  "_secret": "e365890191b5a3dc1ec152d5c09c2845871c5ea5e43994ee"
+}

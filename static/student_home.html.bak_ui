@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>学生首页 英语试卷讲评系统</title>
+<link rel="icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/style.css">
+<style>
+  body{font-family:var(--font-family);background:var(--bg);margin:0}
+  .nav{background:#fff;border-bottom:1px solid var(--border);padding:var(--sp-14) var(--sp-64);display:flex;align-items:center;gap:var(--sp-32)}
+  .nav .logo{font-size:var(--fs-18);font-weight:700;color:var(--navy-900)}
+  .nav .nav-links{display:flex;gap:var(--sp-24);flex:1}
+  .nav a{text-decoration:none;color:var(--text-muted);font-size:var(--fs-14);font-weight:500;padding:6px 0;border-bottom:2px solid transparent}
+  .nav a.on{color:var(--navy-800);border-color:var(--navy-800);font-weight:600}
+  .nav .logout{margin-left:auto;color:var(--danger)}
+  .hero{max-width:720px;margin:120px auto 0;text-align:center;padding:0 var(--sp-24)}
+  .hero h1{font-size:var(--fs-32);color:var(--navy-900);margin-bottom:var(--sp-16)}
+  .hero p{font-size:var(--fs-15);color:var(--text-muted);margin-bottom:var(--sp-32)}
+  .hero .btn{background:var(--navy-800);color:#fff;border:none;padding:12px 32px;border-radius:var(--radius-6);font-size:var(--fs-14);font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+</style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="logo">英语试卷讲评系统</div>
+    <div class="nav-links">
+      <a href="/student/home" class="on">我的首页</a>
+      <a href="/student.html">我的试卷</a>
+      <a href="#" onclick="alert('生词本功能建设中');return false">生词本</a>
+    </div>
+    <a href="#" onclick="logoutAndReturn(event)" class="logout">退出</a>
+  </nav>
+
+  <div class="hero">
+    <h1>等你老师发卷子</h1>
+    <p>登录后会在这里看到老师布置的试卷，随时开始答题。</p>
+    <a href="/student.html" class="btn">查看我的试卷</a>
+  </div>
+
+<script>
+function logoutAndReturn(e){e.preventDefault();fetch('/api/student/logout',{method:'POST',credentials:'same-origin'}).finally(()=>location.href='/login.html')}
+</script>
+</body>
+</html>

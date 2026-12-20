@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>平台功能演示</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#fff}
+  #stage{position:absolute;inset:0;border:0;width:100%;height:100%}
+  #cap{position:absolute;left:0;right:0;bottom:0;height:96px;
+       background:rgba(16,24,20,.9);color:#fff;display:flex;flex-direction:column;
+       justify-content:center;padding:0 40px;box-sizing:border-box;z-index:9;
+       font-family:"Microsoft YaHei",sans-serif;opacity:0;transition:opacity .4s}
+  #cap.show{opacity:1}
+  #cap .t{font-size:30px;font-weight:700}
+  #cap .s{font-size:19px;color:#c6e0d2;margin-top:6px}
+  #cap::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:#2ec58c}
+</style>
+</head>
+<body>
+<iframe id="stage" src="/"></iframe>
+<div id="cap"><div class="t" id="capT"></div><div class="s" id="capS"></div></div>
+<script>
+const EXAM='a3675d8ae18b4a23a944ab707b3bcb09';
+const stage=document.getElementById('stage');
+const cap=document.getElementById('cap');
+const capT=document.getElementById('capT'),capS=document.getElementById('capS');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function caption(t,s){capT.textContent=t;capS.textContent=s||'';cap.classList.add('show');}
+function hideCap(){cap.classList.remove('show');}
+function goto(path){return new Promise(res=>{stage.onload=()=>res();stage.src=path;});}
+function w(){return stage.contentWindow;}
+function d(){return stage.contentDocument;}
+function scrollTo(y,ms=900){ // 平滑滚动，产生真实中间帧
+  return new Promise(res=>{
+    const win=w(),start=win.scrollY,t0=performance.now();
+    function step(now){
+      let p=Math.min(1,(now-t0)/ms);
+      p=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+      win.scrollTo(0,start+(y-start)*p);
+      if(p<1) requestAnimationFrame(step); else res();
+    }
+    requestAnimationFrame(step);
+  });
+}
+function click(sel){const e=d().querySelector(sel);if(e){e.click();return true;}return false;}
+function clickText(t){const b=[...d().querySelectorAll('button')].find(x=>x.textContent.includes(t));if(b){b.click();return true;}return false;}
+
+async function run(){
+  await wait(800);
+
+  // 1 首页
+  caption('平台首页','上传试卷 → 自动解析 → 生成讲评课件');
+  await goto('/'); await wait(1800);
+
+  // 2 上传页
+  caption('上传与解析','支持 PDF / Word / 图片，答案文件可选');
+  await goto('/upload.html'); await wait(1600);
+  await scrollTo(360,900); await wait(400);
+  await scrollTo(0,700); await wait(400);
+
+  // 3 讲评总览
+  caption('进入讲评','六大题型分区，逐题呈现完整语篇与解析');
+  await goto(`/review.html?examId=${EXAM}&qid=1&reveal=1`); await wait(2200);
+
+  // 4 听力播放
+  caption('听力朗读','M: 男声  W: 女声，按发言轮次切换音色');
+  click('#playAudioBtn'); await wait(5000);
+
+  // 5 解析色块（滚动浏览）
+  caption('逐题解析','参考答案（绿）· 思路点拨（蓝）· 选项解析（灰）');
+  await scrollTo(320,900); await wait(300);
+  await scrollTo(650,900); await wait(300);
+  await scrollTo(980,900); await wait(300);
+
+  // 6 句子朗读
+  caption('句子朗读','开启后点哪句读哪句');
+  await scrollTo(0,800); await wait(300);
+  click('#speakSentBtn'); await wait(700);
+  click('#passageBox .passage-sentence'); await wait(2400);
+  click('#speakSentBtn'); await wait(600);
+
+  // 7 点词翻译
+  caption('点词翻译','点单词看释义、短语并朗读');
+  click('#passageBox .clickable-word'); await wait(1800);
+
+  // 8 长难句
+  caption('长难句四步拆解','找主干 → 剔修饰 → 理功能 → 译文参考');
+  click('#longBtn'); await wait(1000);
+  w().document.getElementById('longPanel').scrollIntoView(); await wait(1200);
+  await scrollTo(w().scrollY+350,900); await wait(300);
+  await scrollTo(w().scrollY+350,900); await wait(300);
+
+  // 9 写作题
+  caption('写作教学材料','题目分析 · 思路 · 词汇句型 · 优秀范文');
+  await goto(`/review.html?examId=${EXAM}&qid=67&reveal=1`); await wait(2200);
+  await scrollTo(360,900); await wait(300);
+  await scrollTo(720,900); await wait(300);
+  await scrollTo(1080,900); await wait(300);
+
+  // 10 全卷速查
+  caption('全卷速查','六大题型 67 题一览，点击直达');
+  await scrollTo(0,800); await wait(300);
+  clickText('全卷速查'); await wait(1800);
+
+  // 11 导出
+  caption('一键导出','导出完整课件与 PDF，课堂直接使用');
+  await goto(`/review.html?examId=${EXAM}&qid=1&reveal=1`); await wait(1800);
+  await scrollTo(0,600); await wait(600);
+
+  // 片尾
+  hideCap();
+  await goto('/'); await wait(1500);
+  window.__demoDone=true;
+  document.title='DEMO_DONE';
+}
+window.addEventListener('load',()=>setTimeout(run,600));
+</script>
+</body>
+</html>

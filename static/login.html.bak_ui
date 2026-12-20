@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 英语试卷讲评系统</title>
+<link rel="icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/style.css">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: var(--font-family); background: var(--bg); margin: 0; min-height: 100vh; }
+  .login-wrap { display: flex; min-height: 100vh; }
+
+  .left-pane {
+    flex: 0 0 55%; background: var(--navy-900); color: #fff;
+    padding: var(--sp-64); display: flex; flex-direction: column; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .left-pane::before {
+    content: ''; position: absolute; top: -100px; right: -100px;
+    width: 400px; height: 400px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(168,132,43,.15) 0%, transparent 70%);
+  }
+  .left-inner { position: relative; z-index: 1; max-width: 560px; }
+  .left-line {
+    font-size: var(--fs-14); color: rgba(255,255,255,.7);
+    margin-bottom: var(--sp-12);
+  }
+  .left-h1 {
+    font-size: var(--fs-40); font-weight: 700; line-height: var(--lh-title);
+    margin-bottom: var(--sp-12);
+  }
+  .left-sub {
+    font-size: var(--fs-20); color: var(--gold-100); font-weight: 500;
+    margin-bottom: var(--sp-24);
+  }
+  .left-p {
+    font-size: var(--fs-14); line-height: var(--lh-body); color: rgba(255,255,255,.85);
+  }
+  .left-foot {
+    font-size: var(--fs-12); color: rgba(255,255,255,.4);
+    margin-top: var(--sp-40); padding-top: var(--sp-16);
+    border-top: 1px solid rgba(255,255,255,.12);
+  }
+
+  .right-pane {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); padding: var(--sp-48);
+  }
+  .form-wrap { width: 380px; max-width: 100%; }
+  .form-brand { display: none; }
+
+  .roles { display: flex; gap: var(--sp-12); margin-bottom: var(--sp-24); }
+  .role {
+    flex: 1; background: var(--card); border: 1.5px solid var(--border-strong);
+    border-radius: var(--radius-10); padding: var(--sp-14); cursor: pointer;
+    transition: .18s; text-align: center; font-size: var(--fs-14); font-weight: 500; color: var(--text-secondary);
+  }
+  .role:hover { border-color: var(--navy-800); }
+  .role.on { border-color: var(--navy-800); color: var(--navy-800); background: var(--navy-050); font-weight: 600; }
+
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-10);
+           padding: var(--sp-24); box-shadow: var(--shadow-flat); }
+
+  .tabs { display: flex; gap: var(--sp-8); margin-bottom: var(--sp-16); }
+  .tabs button {
+    flex: 1; padding: var(--sp-10) var(--sp-16); height: 36px;
+    border-radius: var(--radius-6); border: 1px solid var(--border);
+    background: var(--card); font-size: var(--fs-14); cursor: pointer; color: var(--text-muted);
+    font-family: var(--font-family); font-weight: 500;
+    transition: .15s;
+  }
+  .tabs button.on { background: var(--navy-050); border-color: var(--navy-800); color: var(--navy-800); font-weight: 600; }
+
+  .field { margin-bottom: var(--sp-12); }
+  .field label { display: block; font-size: var(--fs-12); color: var(--text-muted); margin-bottom: var(--sp-4); }
+  .field input, .field select {
+    width: 100%; padding: 11px 13px; height: 44px;
+    border: 1px solid var(--border); border-radius: var(--radius-6);
+    font-size: var(--fs-14); font-family: var(--font-family); background: var(--card);
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--navy-800); box-shadow: 0 0 0 3px rgba(30,58,138,.1); }
+
+  .err { color: var(--danger); font-size: var(--fs-13); min-height: 18px; margin-top: var(--sp-2); }
+
+  .btn-go {
+    width: 100%; height: 44px; padding: 0 var(--sp-24); min-width: 120px;
+    font-size: var(--fs-14); margin-top: var(--sp-4);
+    background: var(--navy-800); color: #fff; border: none; border-radius: var(--radius-6);
+    cursor: pointer; font-weight: 600; font-family: var(--font-family);
+    transition: .15s;
+  }
+  .btn-go:hover { background: var(--navy-900); }
+  .btn-go:disabled { opacity: .5; cursor: not-allowed; }
+
+  .note { font-size: var(--fs-12); color: var(--text-muted); line-height: 1.8; margin-top: var(--sp-12); text-align: center; }
+  .note a { color: var(--navy-800); cursor: pointer; text-decoration: none; font-weight: 500; }
+  .note a:hover { text-decoration: underline; }
+
+  .already-hint {
+    margin-bottom: var(--sp-12); padding: var(--sp-10) var(--sp-14);
+    background: var(--navy-050); color: var(--navy-800);
+    border-radius: var(--radius-6); font-size: var(--fs-13); text-align: center;
+  }
+  .already-hint a { cursor: pointer; font-weight: 600; color: var(--navy-800); text-decoration: underline; }
+
+  @media (max-width: 900px) {
+    .login-wrap { flex-direction: column; }
+    .left-pane { flex: none; padding: var(--sp-32); }
+    .left-h1 { font-size: var(--fs-24); }
+    .right-pane { padding: var(--sp-24); }
+  }
+  @media (max-width: 600px) {
+    .left-pane { display: none; }
+    .form-brand { display: block; text-align: center; margin-bottom: var(--sp-24); }
+    .form-brand .mark { width: 48px; height: 48px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--navy-900), var(--navy-800));
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 700; margin: 0 auto var(--sp-8);
+      box-shadow: var(--shadow-float); }
+    .form-brand h1 { font-size: var(--fs-20); margin: 0; color: var(--text-primary); }
+    .roles { gap: var(--sp-8); }
+  }
+</style>
+</head>
+<body>
+<div class="login-wrap">
+
+  <div class="left-pane">
+    <div class="left-inner">
+      <div class="left-line">广东 小学初中英语</div>
+      <h1 class="left-h1">英语试卷讲评系统</h1>
+      <div class="left-sub">一套卷子，一堂课</div>
+      <p class="left-p">上传一份试卷，十分钟生成一堂能直接投屏讲的讲评课</p>
+
+      <div class="left-foot">本地部署，数据不出校，支持离线讲评</div>
+    </div>
+  </div>
+
+  <div class="right-pane">
+    <div class="form-wrap">
+      <div class="form-brand">
+        <div class="mark">英</div>
+        <h1>英语试卷讲评系统</h1>
+      </div>
+
+      <div class="roles">
+        <div class="role on" id="roleTeacher">教师登录</div>
+        <div class="role" id="roleStudent">学生登录</div>
+      </div>
+      <div style="text-align:center;font-size:var(--fs-12);color:var(--text-muted);margin-top:-8px;margin-bottom:20px">用班级码加入</div>
+
+      <div id="panel"></div>
+
+      <div class="note">
+        <a id="toStudentReg">学生用班级码注册</a> | <a id="toTeacherReg">教师注册</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let ROLE = 'teacher';
+let TCFG = { allowRegister: true, needInvite: false };
+let SCFG = { allowed: true, needClassCode: false };
+let CLASSES = [];
+const NEXT = new URLSearchParams(location.search).get('next') || '';
+
+async function api(url, opt) {
+  const r = await fetch(url, Object.assign({ credentials: 'same-origin' }, opt || {}));
+  let d = null; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const m = (d && d.detail) || ('请求失败 ' + r.status);
+    const e = new Error(typeof m === 'string' ? m : '请求失败'); e.status = r.status; throw e;
+  }
+  return d;
+}
+
+async function loadCfg() {
+  try { TCFG = await api('/api/teacher/config'); } catch (e) {}
+  try { SCFG = await api('/api/student/register/config'); } catch (e) {}
+  try { CLASSES = (await api('/api/classes/public')).classes || []; } catch (e) {}
+}
+
+function render() {
+  $('#roleTeacher').classList.toggle('on', ROLE === 'teacher');
+  $('#roleStudent').classList.toggle('on', ROLE === 'student');
+  const isT = ROLE === 'teacher';
+
+  const panel = isT
+    ? `
+      <div class="panel">
+        <div class="field"><label>工号</label>
+          <input id="u" autocomplete="username" placeholder="例如 T001"></div>
+        <div class="field"><label>密码</label>
+          <input id="p" type="password" autocomplete="current-password" placeholder="请输入密码"></div>
+        <div class="err" id="errLogin"></div>
+        <button class="btn-go" id="go">登录</button>
+      </div>`
+    : `
+      <div class="panel">
+        <div class="field"><label>学号</label>
+          <input id="u" autocomplete="username" placeholder="例如 2026010101"></div>
+        <div class="field"><label>密码</label>
+          <input id="p" type="password" autocomplete="current-password" placeholder="请输入密码"></div>
+        <div class="err" id="errLogin"></div>
+        <button class="btn-go" id="go">登录</button>
+      </div>`;
+
+  $('#panel').innerHTML = panel;
+
+  $('#roleTeacher').onclick = () => { ROLE = 'teacher'; render(); };
+  $('#roleStudent').onclick = () => { ROLE = 'student'; render(); };
+
+  const doLogin = async () => {
+    const body = { username: $('#u').value.trim(), password: $('#p').value };
+    if (!body.username || !body.password) { $('#errLogin').textContent = '请填写账号和密码'; return; }
+    $('#go').disabled = true; $('#go').textContent = '进入中…';
+    try {
+      await api(isT ? '/api/teacher/login' : '/api/student/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      const targetDefault = isT ? '/teacher/home' : '/student/home';
+      location.href = NEXT ? NEXT : targetDefault;
+    } catch (e) {
+      $('#errLogin').textContent = e.message;
+      $('#go').disabled = false; $('#go').textContent = '登录';
+    }
+  };
+  $('#go').onclick = doLogin;
+  $('#p').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+
+  // 注册链接
+  $('#toStudentReg').onclick = () => {
+    location.href = `/student.html?reg=1`;
+  };
+  $('#toTeacherReg').onclick = async () => {
+    if (!TCFG.allowRegister) { alert('当前未开放教师自助注册'); return; }
+    const name = prompt('姓名'); if (!name) return;
+    const username = prompt('工号'); if (!username) return;
+    const pwd = prompt('密码（至少 6 位）'); if (!pwd || pwd.length < 6) return;
+    const confirm = prompt('再输一次密码'); if (confirm !== pwd) { alert('两次密码不一致'); return; }
+    const body = { name, username, password: pwd, confirm };
+    if (TCFG.needInvite) body.inviteCode = prompt('邀请码') || '';
+    try {
+      await api('/api/teacher/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      location.href = NEXT ? NEXT : '/teacher/home';
+    } catch (e) { alert(e.message); }
+  };
+}
+
+(async () => {
+  await loadCfg();
+  let already = null;
+  try { await api('/api/teacher/me'); already = { role: 'teacher', url: NEXT || '/teacher/home', label: '教师工作台' }; } catch (e) {}
+  if (!already) { try { await api('/api/student/me'); already = { role: 'student', url: NEXT || '/student/home', label: '学生端' }; } catch (e) {} }
+
+  render();
+  if (already) {
+    const hint = document.createElement('div');
+    hint.className = 'already-hint';
+    hint.innerHTML = `你已登录，<a id="stayHere">留在登录页</a> | <a id="goBack" href="${already.url}">返回</a>`;
+    document.querySelector('.form-wrap').insertBefore(hint, document.querySelector('.roles'));
+    hint.querySelector('#stayHere').onclick = () => hint.style.display = 'none';
+  }
+})();
+</script>
+</body>
+</html>

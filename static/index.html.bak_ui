@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>英语试卷讲评系统 · 教师工作台</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/style.css">
+<style>
+  /* 导航 */
+  .tnav{background:#fff;border-bottom:1px solid var(--border);padding:var(--sp-14) var(--sp-64);display:flex;align-items:center;gap:var(--sp-32)}
+  .tnav .logo{font-size:var(--fs-18);font-weight:700;color:var(--navy-900)}
+  .tnav .nav-links{display:flex;gap:var(--sp-24);flex:1}
+  .tnav a{text-decoration:none;color:var(--text-muted);font-size:var(--fs-14);font-weight:500;padding:6px 0;border-bottom:2px solid transparent}
+  .tnav a.on{color:var(--navy-800);border-color:var(--navy-800);font-weight:600}
+  .tnav .logout{margin-left:auto;color:var(--danger)}
+
+  /* Hero 主视觉 */
+  .hero{text-align:center;padding:var(--sp-64) 0 var(--sp-32)}
+  .hero .hero-h1{font-size:var(--fs-32);font-weight:700;color:var(--navy-900);line-height:var(--lh-title);margin:0 0 var(--sp-16)}
+  .hero .hero-sub{font-size:var(--fs-15);color:var(--text-muted);margin:0 auto var(--sp-32);max-width:620px;line-height:var(--lh-body)}
+  .hero .btn-primary{display:inline-block;background:var(--navy-800);color:#fff;border:none;padding:14px 32px;border-radius:var(--radius-6);font-size:var(--fs-15);font-weight:600;cursor:pointer;text-decoration:none;margin-top:var(--sp-32);box-shadow:0 4px 16px rgba(30,58,138,.25);transition:.18s}
+  .hero .btn-primary:hover{background:var(--navy-900);transform:translateY(-2px);box-shadow:0 8px 24px rgba(30,58,138,.3)}
+
+  /* 数字条（独立 section，居中） */
+  .stats{margin-top:var(--sp-48);display:flex;justify-content:center;gap:var(--sp-48);align-items:center}
+  .stats .stat{text-align:center}
+  .stats .stat-num{font-size:var(--fs-24);font-weight:700;color:var(--navy-800);line-height:1;font-variant-numeric:tabular-nums}
+  .stats .stat-label{font-size:var(--fs-13);color:var(--text-muted);margin-top:var(--sp-4)}
+  .stats .stat-sep{width:1px;height:36px;background:var(--border)}
+
+  /* 三卡 */
+  .container{max-width:var(--max-width);margin:0 auto;padding:0 var(--sp-64)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-24);margin:var(--sp-48) auto var(--sp-32);max-width:var(--max-width);padding:0 var(--sp-64)}
+  .card-entry{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-10);padding:var(--sp-24);transition:.18s;text-decoration:none;color:inherit;display:block}
+  .card-entry:hover{border-color:var(--navy-800);box-shadow:var(--shadow-float);transform:translateY(-2px)}
+  .card-entry .ic{font-size:28px;margin-bottom:var(--sp-8)}
+  .card-entry h3{font-size:var(--fs-16);color:var(--navy-800);margin:0 0 var(--sp-4);font-weight:600}
+  .card-entry p{font-size:var(--fs-13);color:var(--text-muted);margin:0;line-height:1.6}
+
+  /* 最近试卷 */
+  .recent .card{margin-bottom:var(--sp-32)}
+  .empty-state{text-align:center;padding:var(--sp-48) var(--sp-24)}
+  .empty-state .empty-icon{font-size:48px;margin-bottom:var(--sp-12)}
+  .empty-state .empty-title{font-size:var(--fs-18);font-weight:600;color:var(--navy-900);margin-bottom:var(--sp-4)}
+  .empty-state .empty-sub{font-size:var(--fs-14);color:var(--text-muted);margin-bottom:var(--sp-24)}
+  .empty-state .btn-primary{display:inline-block;background:var(--navy-800);color:#fff;border:none;padding:12px 28px;border-radius:var(--radius-6);font-size:var(--fs-14);font-weight:600;cursor:pointer;text-decoration:none}
+
+  /* 访问码遮罩（原样保留） */
+  #accessGate{display:none;position:fixed;inset:0;background:rgba(245,247,251,.97);z-index:5000;align-items:center;justify-content:center}
+  #accessGate .card{width:340px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.12)}
+
+  @media(max-width:900px){
+    .cards{grid-template-columns:1fr;padding:0 var(--sp-24)}
+    .container{padding:0 var(--sp-24)}
+    .tnav{padding:var(--sp-14) var(--sp-24);gap:var(--sp-12)}
+    .tnav .nav-links{gap:var(--sp-12)}
+    .stats{gap:var(--sp-24)}
+  }
+</style>
+</head>
+<body>
+
+<!-- 导航（只留教师入口，无任何学生入口） -->
+<nav class="tnav">
+  <div class="logo">英语试卷讲评系统</div>
+  <div class="nav-links">
+    <a href="/teacher/home" class="on">工作台</a>
+    <a href="/upload.html">上传与解析</a>
+    <a href="/review.html">讲评</a>
+    <a href="/students_admin.html">班级与学生</a>
+    <a href="/textbooks.html">教材库</a>
+  </div>
+  <a href="#" onclick="logoutAndReturn(event)" class="logout">退出</a>
+</nav>
+
+<!-- 访问码验证遮罩 -->
+<div id="accessGate">
+  <div class="card">
+    <div style="font-size:36px;margin-bottom:8px">🔒</div>
+    <div class="card-title" style="margin-bottom:6px">需要访问码</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:16px">本系统已启用访问保护，请输入访问码</p>
+    <input id="accessInput" type="password" class="inp" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;text-align:center;font-size:16px" placeholder="访问码">
+    <button class="btn btn-primary" id="accessOk" style="width:100%;margin-top:12px">进入</button>
+    <div id="accessErr" style="color:var(--red);font-size:13px;margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- Hero 主视觉 -->
+<section class="hero">
+  <h1 class="hero-h1">上传一份试卷<br>十分钟生成一堂讲评课</h1>
+  <p class="hero-sub">上传 PDF 或图片试卷，系统自动解析答案与原题，投屏即可讲。</p>
+  <a href="/upload.html" class="btn-primary">开始上传</a>
+</section>
+
+<!-- 数字条（独立 section，与 hero 分离） -->
+<section class="stats">
+  <div class="stat">
+    <div class="stat-num" id="numExams">0</div>
+    <div class="stat-label">已上传试卷</div>
+  </div>
+  <div class="stat-sep"></div>
+  <div class="stat">
+    <div class="stat-num" id="numQ">0</div>
+    <div class="stat-label">累计题目</div>
+  </div>
+  <div class="stat-sep"></div>
+  <div class="stat">
+    <div class="stat-num" id="numClass">0</div>
+    <div class="stat-label">班级</div>
+  </div>
+</section>
+
+<!-- 三卡入口 -->
+<section class="cards">
+  <a class="card-entry" href="/review.html">
+    <div class="ic">📝</div>
+    <h3>讲评课件</h3>
+    <p>逐题投屏，长难句四步，句子点读，错题分布一目了然。</p>
+  </a>
+  <a class="card-entry" href="/students_admin.html">
+    <div class="ic">👥</div>
+    <h3>班级管理</h3>
+    <p>建班发码，学生自助加入。每题正确率，上完课就知道哪里没讲透。</p>
+  </a>
+  <a class="card-entry" href="/textbooks.html">
+    <div class="ic">📚</div>
+    <h3>教材库</h3>
+    <p>广东小学初中教材按年级册次筛选，智慧平台官方页一键跳转。</p>
+  </a>
+</section>
+
+<!-- 最近试卷 -->
+<section class="recent">
+  <div class="container">
+    <div class="card" style="margin-bottom:var(--sp-32)">
+      <div class="card-title">最近的试卷</div>
+      <div id="examList"><div class="empty">加载中...</div></div>
+    </div>
+  </div>
+</section>
+
+<script src="/static/js/common.js"></script>
+<script>
+async function loadExams() {
+  const box = document.getElementById("examList");
+  const numExamsEl = document.getElementById("numExams");
+  const numQEl = document.getElementById("numQ");
+  try {
+    const data = await api("/api/exams");
+    const exams = data.exams || [];
+
+    // 数字条：用真实数据
+    if (numExamsEl) numExamsEl.textContent = exams.length;
+    if (numQEl) {
+      const totalQ = exams.reduce((s, e) => s + (e.questionCount || 0), 0);
+      numQEl.textContent = totalQ;
+    }
+
+    if (!exams.length) {
+      box.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📄</div>
+          <div class="empty-title">还没有试卷</div>
+          <div class="empty-sub">上传第一份开始，PDF 或图片都行</div>
+          <a href="/upload.html" class="btn-primary">上传第一份</a>
+        </div>`;
+      return;
+    }
+    box.innerHTML = exams.map(e => `
+      <div class="q-item" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-weight:600">${escapeHtml(e.examName)}</div>
+          <div style="color:var(--muted);font-size:13px">${e.questionCount} 题 | 已阅 ${e.gradedCount} 题</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <a class="btn btn-ghost btn-sm" href="/upload.html?examId=${e.examId}">查看/校正</a>
+          <a class="btn btn-primary btn-sm" href="/review.html?examId=${e.examId}">进入讲评</a>
+          <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="delExam('${e.examId}', '${escapeHtml(e.examName).replace(/'/g, "")}')">删除</button>
+        </div>
+      </div>`).join("");
+  } catch (e) {
+    box.innerHTML = '<div class="empty">加载失败: ' + escapeHtml(e.message) + '</div>';
+  }
+
+  // 班级数
+  const numClassEl = document.getElementById("numClass");
+  if (numClassEl) {
+    try {
+      const c = await api("/api/classes");
+      numClassEl.textContent = (c.classes || []).length;
+    } catch (e) { /* 忽略 */ }
+  }
+}
+
+async function delExam(id, name) {
+  if (!confirm("确定删除《" + name + "》？该试卷的解析结果会一并删除，无法恢复。")) return;
+  try {
+    await api("/api/exam/" + id, { method: "DELETE" });
+    toast("已删除");
+    loadExams();
+  } catch (e) { toast("删除失败: " + e.message); }
+}
+loadExams();
+
+/* 访问码校验 */
+(async () => {
+  const a = await api("/api/access");
+  if (!a.enabled) return;
+  if (sessionStorage.getItem("accessOk") === "1") { loadExams(); return; }
+  const gate = document.getElementById("accessGate");
+  gate.style.display = "flex";
+  document.getElementById("accessOk").onclick = async () => {
+    const code = document.getElementById("accessInput").value;
+    const r = await api("/api/access/verify", {method:"POST", body:JSON.stringify({code})});
+    if (r.ok) { sessionStorage.setItem("accessOk","1"); gate.style.display="none"; loadExams(); }
+    else document.getElementById("accessErr").textContent = "访问码错误，请重试";
+  };
+})();
+
+async function logoutAndReturn(e) {
+  e.preventDefault();
+  try { await fetch('/api/teacher/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
+  try { await fetch('/api/student/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
+  location.href = '/login.html';
+}
+</script>
+</body>
+</html>

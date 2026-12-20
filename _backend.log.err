@@ -1,0 +1,2 @@
+C:\Users\zzq\WorkBuddy\2026-12-08-13-53-54\english-exam-platform\parsers\__init__.py:428: SyntaxWarning: invalid escape sequence '\S'
+  后面的 \S 确保标记后紧跟实质内容，防止正文里的 "202B.C.-A.D.220" 被误切。

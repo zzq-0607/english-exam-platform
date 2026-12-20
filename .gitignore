@@ -1,0 +1,14 @@
+﻿__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+node_modules/
+.env
+*.log
+data/uploads/
+data/exam_images/
+data/exams.db
+data/exams.db.migrated
+uploads/
+.DS_Store
